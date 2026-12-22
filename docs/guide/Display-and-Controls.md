@@ -16,4 +16,4 @@ For supported strategy profiles the camera helper registers four keys only while
 
 SDL3 normalizes controls by physical position across Xbox and PlayStation layouts. Choose the correct button labels and adjust dead zone until the camera stays still at rest. Digital trigger actions begin around one third of the travel. If a press fires twice, check for overlapping Steam Input, engine and RSE mappings.
 
-[Bindings](../compat/launcher/controls.cpp) · [Gamepad](../compat/launcher/gamepad.cpp) · [Camera keys](../compat/launcher/camera.cpp) · [SAGE camera](../compat/launcher/sage_camera.hpp)
+[Bindings](../../compat/launcher/controls.cpp) · [Gamepad](../../compat/launcher/gamepad.cpp) · [Camera keys](../../compat/launcher/camera.cpp) · [SAGE camera](../../compat/launcher/sage_camera.hpp)

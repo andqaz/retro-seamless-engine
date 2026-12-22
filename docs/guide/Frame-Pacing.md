@@ -23,4 +23,4 @@ The compatibility clock reads the high-resolution performance counter. The nomin
 
 These are target intervals, not a performance benchmark. The gallery contains no FPS measurement.
 
-[Clock](../compat/frame_clock.hpp) · [Trace](../compat/frame_trace.hpp)
+[Clock](../../compat/frame_clock.hpp) · [Trace](../../compat/frame_trace.hpp)

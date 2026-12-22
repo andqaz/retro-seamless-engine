@@ -14,4 +14,4 @@ A subdivided flat triangle is still flat unless the added vertices move. Examine
 
 The Half-Life gallery holds geometry constant. It is a lighting and rendering example, not evidence for mesh reconstruction.
 
-[Texture eligibility](../compat/enhance/material_gl.cpp) · [Network packing](../compat/enhance/material_network.hpp) · [Mesh operations](../compat/launcher/model_tessellation.cpp)
+[Texture eligibility](../../compat/enhance/material_gl.cpp) · [Network packing](../../compat/enhance/material_network.hpp) · [Mesh operations](../../compat/launcher/model_tessellation.cpp)

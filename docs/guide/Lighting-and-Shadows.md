@@ -18,4 +18,4 @@ For supported static brush geometry the floor pass chooses a visible overhead so
 
 Stand beside a stationary object and rotate the camera without moving it. Use a floor seam as a reference. Walk around the object, then toggle a nearby light. Compare the direction, contact and color separately. Report the map, renderer, save position and whether the change follows the camera or the light.
 
-[Source extraction](../compat/goldsrc/bsp_sources.hpp) · [Room field](../compat/goldsrc/room_field.hpp) · [Switches](../compat/goldsrc/light_switch.hpp) · [Actors](../compat/goldsrc/actor_shadow.hpp) · [Fixed receivers](../compat/goldsrc/floor_shadow.hpp)
+[Source extraction](../../compat/goldsrc/bsp_sources.hpp) · [Room field](../../compat/goldsrc/room_field.hpp) · [Switches](../../compat/goldsrc/light_switch.hpp) · [Actors](../../compat/goldsrc/actor_shadow.hpp) · [Fixed receivers](../../compat/goldsrc/floor_shadow.hpp)

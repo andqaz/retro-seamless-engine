@@ -23,4 +23,4 @@ GPU timing queries from prior frames can inform a budget decision without blocki
 
 Surface changes local texture response. Geometry in the image pass affects perceived relief. Atmosphere adjusts scene shading. Glow spreads bright highlights. These controls cannot produce an accurate shadow from an occluded light without additional scene data.
 
-[Analysis buffers](../compat/enhance/neural_pass.hpp) · [GPU budget](../compat/enhance/history_budget.hpp) · [Legacy backend](../src/rse/d3d.cpp)
+[Analysis buffers](../../compat/enhance/neural_pass.hpp) · [GPU budget](../../compat/enhance/history_budget.hpp) · [Legacy backend](../../src/rse/d3d.cpp)

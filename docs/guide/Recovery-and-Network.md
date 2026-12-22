@@ -23,4 +23,4 @@ Select the correct interface when Wi-Fi, Ethernet or virtual adapters coexist. T
 
 Export diagnostics from the game card. Review paths and personal data before posting a report.
 
-[Storage](../compat/launcher/profile_store.cpp) · [Archive](../compat/launcher/profile_archive.cpp) · [LAN](../compat/launcher/network.cpp)
+[Storage](../../compat/launcher/profile_store.cpp) · [Archive](../../compat/launcher/profile_archive.cpp) · [LAN](../../compat/launcher/network.cpp)
