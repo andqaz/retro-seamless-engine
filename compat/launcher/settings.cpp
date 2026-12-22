@@ -61,6 +61,7 @@ void Dashboard::applySettings() {
 }
 
 void Dashboard::setupSettings(Window const& window) {
+    setupUpdates(window);
     const auto& folder=library.paths.resources;
     window.AppWindow().SetIcon((folder/L"RSE.ico").wstring());
     BitmapIconSource icon;
@@ -102,6 +103,7 @@ void Dashboard::setupSettings(Window const& window) {
 }
 
 void Dashboard::bindSettings(FrameworkElement const& page) {
+    bindUpdates(page);
     setupBackups(page);
     setupStorage(page);
     auto error=page.FindName(L"SettingsError").as<TextBlock>();

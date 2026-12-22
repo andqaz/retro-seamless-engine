@@ -221,6 +221,15 @@
             <Button x:Name="SmoothFile" Content="Choose model…"/>
         </StackPanel>
     </Border>
+    <TextBlock Text="Updates" Style="{StaticResource Section}"/>
+    <Border Style="{StaticResource SettingCard}">
+        <StackPanel Spacing="8">
+            <ToggleSwitch x:Name="AutoUpdate" Header="Automatically update RSE"/>
+            <TextBlock Text="RSE checks GitHub at startup and every six hours. Updates are installed when you exit RSE with no game running." Style="{StaticResource SettingDetail}"/>
+            <TextBlock x:Name="UpdateStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <Button x:Name="UpdateAction" Content="Check for updates"/>
+        </StackPanel>
+    </Border>
     <TextBlock Text="App information" Style="{StaticResource Section}"/>
     <Border Style="{StaticResource SettingCard}">
         <Grid ColumnSpacing="14">
@@ -247,7 +256,7 @@
             <FontIcon Glyph="&#xE946;" FontSize="20"/>
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                 <TextBlock Text="About RSE" TextWrapping="Wrap"/>
-                <TextBlock Text="Version 1.0.0 · Windows x64" Style="{StaticResource SettingDetail}"/>
+                <TextBlock Text="Version 1.0.1 · Windows x64" Style="{StaticResource SettingDetail}"/>
             </StackPanel>
             <Button x:Name="About" Grid.Column="2" Content="About" VerticalAlignment="Center"/>
         </Grid>

@@ -49,6 +49,7 @@ void GameLibrary::adopt(GameLibrary& source) {
     games.swap(source.games);
     paneWidth=source.paneWidth;
     lastGame=source.lastGame;
+    autoUpdate=source.autoUpdate;
     language=source.language;
     theme=source.theme;
     windowMode=source.windowMode;

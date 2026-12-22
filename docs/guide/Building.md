@@ -1,4 +1,4 @@
-# Building RSE 1.0.0
+# Building RSE 1.0.1
 
 Use Windows 11 x64, MSVC with both x86 and x64 C++ tools, Windows SDK including cppwinrt, makepri and rc, PowerShell and Python 3.11 or newer. Use a short writable path. No games are required to compile.
 
@@ -17,6 +17,12 @@ The build switches between MSVC environments. The legacy modules are x86. The Wi
 ## Windows installer
 
 After the portable build, install Inno Setup 6.3 or later in the 6.x series on the build machine. From the repository root run `python -m compat.tools.installer`. The packager tests the ZIP, extracts only the distribution into a temporary directory and generates the per-user setup executable and SHA256SUMS.txt under output/windows.
+
+## Official release updates
+
+The official Windows client reads `RSE-update.txt` from the latest stable GitHub release. The manifest contains an ASCII line (`RSE1 VERSION SIZE SHA256`), one LF, then a hex-encoded P-256 signature over the line without LF (SHA-256, P1363). There is no trailing newline. The client checks the embedded public key, compares numeric versions, downloads the versioned setup over HTTPS and checks the length and hash again before launch. This signature is separate from Windows Authenticode.
+
+For official releases, build both distributions, then run `powershell -NoProfile -ExecutionPolicy Bypass -File compat/tools/sign_update.ps1` under the signing account. The matching CNG key is required only for release signing. Never regenerate it for an existing release channel. Loss of that key requires a manual upgrade to establish new trust. Publish the EXE, ZIP, SHA256SUMS.txt and RSE-update.txt together under a stable vX.Y.Z tag. Run `compat/tests/update_test.cpp` linked with `compat/launcher/updates.cpp` from the repo root after signing. Locally modified builds should disable automatic updates to avoid replacement by an official release.
 
 ## Localization
 

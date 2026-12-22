@@ -135,6 +135,7 @@ public:
     static constexpr int minPane=208, maxPane=480;
     int paneWidth=248;
     std::wstring lastGame;
+    bool autoUpdate=true;
     std::wstring language=L"auto";
     int theme{}, windowMode{}, refreshRate{}, comparisonMode{}, previewCache{};
     bool showCovers=true;

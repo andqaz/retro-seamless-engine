@@ -36,6 +36,7 @@ void GameLibrary::loadDocument(const std::string& bytes) {
         const double value=json.GetNamedNumber(key,0.);
         return value==1 || value==2 ? int(value) : 0;
     };
+    autoUpdate=json.GetNamedBoolean(L"autoUpdate",true);
     language=rse::i18n::codes[rse::i18n::index(json.GetNamedString(L"language",L"auto"))];
     const auto width=json.GetNamedNumber(L"paneWidth",248.);
     if(width>=minPane && width<=maxPane) paneWidth=int(width);
@@ -148,6 +149,7 @@ std::string GameLibrary::document() const {
     json.SetNamedValue(L"paneWidth",JsonValue::CreateNumberValue(paneWidth));
     json.SetNamedValue(L"lastGame",JsonValue::CreateStringValue(lastGame));
     json.SetNamedValue(L"previewCache",JsonValue::CreateNumberValue(previewCache));
+    json.SetNamedValue(L"autoUpdate",JsonValue::CreateBooleanValue(autoUpdate));
     json.SetNamedValue(L"language",JsonValue::CreateStringValue(language));
     json.SetNamedValue(L"theme",JsonValue::CreateNumberValue(theme));
     json.SetNamedValue(L"windowMode",JsonValue::CreateNumberValue(windowMode));

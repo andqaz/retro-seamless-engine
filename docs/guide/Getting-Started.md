@@ -2,6 +2,14 @@
 
 Extract the full Windows package into a writable directory. Run RSE.exe. Keep the resources, modules, licenses and runtime files together. A packaged build includes its Windows App Runtime. Development tools are only needed to compile the source.
 
+## Updating RSE
+
+In **Settings → Updates**, leave automatic updates enabled for checks at startup and every six hours. RSE contacts GitHub over HTTPS without sending game profiles. A newer verified version is downloaded in the background. Close your game and exit RSE to apply it, or choose **Restart and update**. If you exit during a game session, check again after the game ends.
+
+With automatic checks disabled, choose **Check for updates**, then **Download update** if a new version is available. A manually downloaded update will also install on exit. If a check fails, you can keep using RSE offline and try again later. Portable updates require a writable folder and do not register an installed application.
+
+Users on 1.0.0 must update manually once. Close RSE and run Setup again, or extract the portable ZIP into the same folder without deleting user-data.
+
 ## Library
 
 - **Steam** — select an installed title. RSE uses Steam to launch the registered game. Steam must be able to run it on its own.

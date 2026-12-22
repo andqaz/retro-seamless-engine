@@ -1,6 +1,6 @@
 # Retro Seamless Engine
 
-**RSE 1.0.0 · Windows 11 x64 · Free for personal use**
+**RSE 1.0.1 · Windows 11 x64 · Free for personal use**
 
 [Interactive Half-Life comparison](https://andqaz.github.io/retro-seamless-engine/) · [Technical wiki](https://github.com/andqaz/retro-seamless-engine/wiki) · [License](LICENSE)
 
@@ -18,7 +18,9 @@ Look at the guard’s uniform, the scientist’s cheek, then the shadows below t
 
 ## Download for Windows 11 x64
 
-[Installer](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.0/RSE-1.0.0-Setup-x64.exe) · [Portable ZIP](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.0/RSE-1.0.0-win-x64.zip) · [SHA-256 checksums](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.0/SHA256SUMS.txt)
+[Installer](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.1/RSE-1.0.1-Setup-x64.exe) · [Portable ZIP](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.1/RSE-1.0.1-win-x64.zip) · [SHA-256 checksums](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.1/SHA256SUMS.txt)
+
+**Already using 1.0.0?** Install 1.0.1 once or extract the ZIP over your portable copy with RSE closed. Starting with 1.0.1, open **Settings → Updates** to check manually or turn off automatic updates. RSE checks GitHub at startup and every six hours, verifies the signed release manifest and installer, and installs the update on exit when no game is running. Portable copies stay portable.
 
 Both editions include the local Windows App Runtime, Visual C++ runtime and SDL3. The installer runs per user and preserves user-data on uninstall. For the portable edition, extract the entire folder before launch. The binaries are unsigned. Supply your own games, drivers and any game-specific prerequisites.
 

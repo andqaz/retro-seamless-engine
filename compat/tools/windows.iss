@@ -6,12 +6,12 @@
 [Setup]
 AppId={{6C85DC70-299A-43B5-92E1-17F261D6543D}
 AppName=Retro Seamless Engine
-AppVersion=1.0.0
+AppVersion=1.0.1
 AppPublisher=Andrey Komarov
 AppPublisherURL=https://andqaz.github.io/retro-seamless-engine/
 AppSupportURL=https://github.com/andqaz/retro-seamless-engine/issues
 AppUpdatesURL=https://github.com/andqaz/retro-seamless-engine/releases
-VersionInfoVersion=1.0.0.0
+VersionInfoVersion=1.0.1.0
 VersionInfoProductName=Retro Seamless Engine
 VersionInfoDescription=RSE Setup
 DefaultDirName={localappdata}\Programs\Retro Seamless Engine
@@ -29,7 +29,9 @@ UninstallDisplayName=Retro Seamless Engine
 Compression=lzma2/normal
 SolidCompression=yes
 RestartApplications=no
-OutputBaseFilename=RSE-1.0.0-Setup-x64
+Uninstallable=not PortableUpdate
+CreateUninstallRegKey=not PortableUpdate
+OutputBaseFilename=RSE-1.0.1-Setup-x64
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -46,8 +48,40 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#Payload}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
-Name: "{autoprograms}\Retro Seamless Engine"; Filename: "{app}\RSE.exe"; WorkingDir: "{app}"
-Name: "{autodesktop}\Retro Seamless Engine"; Filename: "{app}\RSE.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\Retro Seamless Engine"; Filename: "{app}\RSE.exe"; WorkingDir: "{app}"; Check: not PortableUpdate
+Name: "{autodesktop}\Retro Seamless Engine"; Filename: "{app}\RSE.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not PortableUpdate
 
 [Run]
 Filename: "{app}\RSE.exe"; Description: "{cm:LaunchProgram,Retro Seamless Engine}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\RSE.exe"; WorkingDir: "{app}"; Flags: nowait; Check: RestartLauncher
+
+[Code]
+function OpenProcess(Access: LongWord; Inherit: Boolean; PID: LongWord): LongWord;
+  external 'OpenProcess@kernel32.dll stdcall';
+function WaitForSingleObject(Handle: LongWord; Timeout: LongWord): LongWord;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(Handle: LongWord): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+function PortableUpdate: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:RSEPORTABLE|0}') = '1');
+end;
+
+function RestartLauncher: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:RSERESTART|0}') = '1');
+end;
+
+function InitializeSetup: Boolean;
+var
+  PID, ProcessHandle: LongWord;
+begin
+  Result := True;
+  PID := StrToIntDef(ExpandConstant('{param:RSEWAIT|0}'), 0);
+  if (PID = 0) or not WizardSilent then Exit;
+  ProcessHandle := OpenProcess($100000, False, PID);
+  if ProcessHandle = 0 then Exit;
+  Result := WaitForSingleObject(ProcessHandle, 30000) = 0;
+  CloseHandle(ProcessHandle);
+end;

@@ -33,6 +33,10 @@ class Dashboard {
     void applyLayout();
     void controlMessage(const std::wstring& text);
     void updateDevice();
+    struct UpdatePanel;
+    std::shared_ptr<UpdatePanel> updates;
+    void setupUpdates(winrt::Microsoft::UI::Xaml::Window const& window);
+    void bindUpdates(winrt::Microsoft::UI::Xaml::FrameworkElement const& page);
     void applySettings();
     void bindSettings(winrt::Microsoft::UI::Xaml::FrameworkElement const& page);
     void setupSettings(winrt::Microsoft::UI::Xaml::Window const& window);
