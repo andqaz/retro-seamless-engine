@@ -76,6 +76,7 @@ struct Game : rse::VisualSettings {
     // Для Steam хранится каталог установки, для остальных игр — сам EXE.
     std::filesystem::path executable{};
     unsigned steamId{};
+    bool officialModels{}; // Запрос пакета независим от профиля экранных эффектов.
     int modelQuality{}; // Отдельный от экранных эффектов режим локальной копии.
     // Стабильный идентификатор каталога локальных снимков, включая старые галереи.
     std::wstring galleryId;

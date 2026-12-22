@@ -679,5 +679,12 @@
   "No matching artwork.": "Sem imagens. Tente outro título.",
   "Select a title to preview its artwork.": "Selecione o jogo para visualizar as imagens.",
   "Steam artwork unavailable. Try again.": "Imagens indisponíveis. Tente novamente.",
-  "Cannot save profile.": "Não foi possível salvar o perfil."
+  "Cannot save profile.": "Não foi possível salvar o perfil.",
+  "Official asset packs": "Pacotes de recursos oficiais",
+  "Check access to the RSE models folder.": "Verifique o acesso à pasta de modelos do RSE.",
+  "No supported official pack for this game. RSE effects work independently.": "Não há pacote oficial compatível para este jogo. Os efeitos do RSE funcionam de forma independente.",
+  "Valve HD is missing or incomplete. RSE will use the base models.": "O Valve HD está ausente ou incompleto. O RSE usará os modelos básicos.",
+  "Valve HD models from your installation will be used.": "Serão usados os modelos Valve HD da sua instalação.",
+  "Valve HD is installed. Requires GPU post-processing and world lighting.": "Valve HD instalado. Requer pós-processamento na GPU e iluminação do ambiente.",
+  "Valve HD": "Valve HD"
 }

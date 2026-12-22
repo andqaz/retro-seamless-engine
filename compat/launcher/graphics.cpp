@@ -11,6 +11,7 @@
 #include "dashboard.hpp"
 #include "localization.hpp"
 #include "geometry_job.hpp"
+#include "asset_pack.hpp"
 #include "graphics_presets.hpp"
 #include "preparation.hpp"
 #include "sage_camera.hpp"
@@ -45,6 +46,14 @@ void Dashboard::setupGraphics() {
         showGraphics();
         loading=false;
         save();
+    });
+    root.FindName(L"OfficialModels").as<ToggleSwitch>().Toggled([this](auto&& sender,auto&&){
+        if(loading)return;
+        auto& game=library.games[selected];
+        if(!game.studioAvailable())return;
+        game.officialModels=sender.template as<ToggleSwitch>().IsOn();
+        describeGraphics();
+        commitProfile();
     });
     setupScreen();
     auto filter=root.FindName(L"Filter").as<ComboBox>();
@@ -119,6 +128,10 @@ void Dashboard::setupGraphics() {
 void Dashboard::showGraphics() {
     const auto& game=library.games[selected];
     showScreen();
+    auto pack=root.FindName(L"OfficialModels").as<ToggleSwitch>();
+    pack.Visibility(game.studioAvailable()?winrt::Microsoft::UI::Xaml::Visibility::Visible:winrt::Microsoft::UI::Xaml::Visibility::Collapsed);
+    pack.IsOn(game.officialModels);
+    pack.IsEnabled(game.studioAvailable() && rse::assets::available(game.steamId?game.executable:game.executable.parent_path()));
     root.FindName(L"Filter").as<ComboBox>().SelectedIndex(game.filter);
     root.FindName(L"Smooth").as<ToggleSwitch>().IsOn(game.smooth);
     root.FindName(L"Effects").as<ToggleSwitch>().IsOn(game.effects);
@@ -216,6 +229,14 @@ void Dashboard::readGraphics() {
 
 void Dashboard::describeGraphics() {
     const auto& game=library.games[selected];
+    auto pack=root.FindName(L"OfficialModels").as<ToggleSwitch>();
+    const bool installed=game.studioAvailable() && pack.IsEnabled();
+    const bool active=installed && game.officialModels && game.enhance && game.preferStudio;
+    auto note=!game.studioAvailable()?L"No supported official pack for this game. RSE effects work independently.":
+        !installed?L"Valve HD is missing or incomplete. RSE will use the base models.":
+        active?L"Valve HD models from your installation will be used.":
+        L"Valve HD is installed. Requires GPU post-processing and world lighting.";
+    root.FindName(L"PackInfo").as<TextBlock>().Text(rse::i18n::label(note));
     const auto level=static_cast<int>(game.quality);
     root.FindName(L"QualityPreset").as<ComboBox>().SelectedIndex(level);
     const wchar_t* help[]={
@@ -320,6 +341,7 @@ void Dashboard::describeGraphics() {
         else if(game.id==L"quake3" || game.steamId==280 || game.steamId==220) add(label(L"World lighting and shadows"));
     }
     if(game.enhance) {
+        if(active)add(L"Valve HD");
         if(game.studioAvailable() && game.preferStudio) {
             add(label(L"World lighting and shadows"));
         }

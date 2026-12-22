@@ -679,5 +679,12 @@
   "No matching artwork.": "Суреттер жоқ. Басқа атауды таңдаңыз.",
   "Select a title to preview its artwork.": "Суреттерді көру үшін ойынды таңдаңыз.",
   "Steam artwork unavailable. Try again.": "Steam суреттері қолжетімсіз. Қайталап көріңіз.",
-  "Cannot save profile.": "Профильді сақтау мүмкін болмады."
+  "Cannot save profile.": "Профильді сақтау мүмкін болмады.",
+  "Official asset packs": "Ресми ресурс топтамалары",
+  "Check access to the RSE models folder.": "RSE модельдер қалтасына кіру рұқсаттарын тексеріңіз.",
+  "No supported official pack for this game. RSE effects work independently.": "Бұл ойынға қолдау көрсетілетін ресми топтама жоқ. RSE әсерлері онсыз да жұмыс істейді.",
+  "Valve HD is missing or incomplete. RSE will use the base models.": "Valve HD топтамасы жоқ немесе толық емес. Ойынның негізгі модельдері қолданылады.",
+  "Valve HD models from your installation will be used.": "Орнатылған ойындағы Valve HD модельдері қолданылады.",
+  "Valve HD is installed. Requires GPU post-processing and world lighting.": "Valve HD орнатылған. GPU арқылы кейінгі өңдеу мен әлемді жарықтандыру қажет.",
+  "Valve HD": "Valve HD"
 }

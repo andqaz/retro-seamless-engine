@@ -94,6 +94,16 @@ SKD in the source folder. Use the new copy in an offline mod with the expected
 file name and matching companion files. No automatic installation or extraction.
 The converter refuses to overwrite an existing model.
 
+Optional official models (Half-Life, offline play)
+In Geometry and detail, enable the official pack for Studio OpenGL.
+GPU post-processing and world lighting must be enabled. RSE checks the
+installed valve_hd/models files against the supported version before launch.
+Absent, incomplete or unrecognized packs leave the game's own models in use.
+Disable the switch to stop using the overlay on the next Studio launch.
+The profile stores only your preference. Models are cached in rse_runtime
+on your PC. RSE does not download or distribute Valve files. Other games
+can use their supported RSE effects without this pack.
+
 RSE Geometry Engine (experimental, offline play)
 Choose Off, Balanced (same triangle count), High (up to 12.5% more triangles)
 or Ultra (format limit) in the game profile. First launch prepares a separate

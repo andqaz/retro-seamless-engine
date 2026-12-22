@@ -6,6 +6,8 @@
 #include "library.hpp"
 #include "geometry_job.hpp"
 #include "studio_shadow.hpp"
+#include "asset_pack.hpp"
+#include "localization.hpp"
 #include "xray_lighting.hpp"
 #include "engines.hpp"
 #include "game_changes.hpp"
@@ -122,6 +124,11 @@ void GameLibrary::run(unsigned index,bool showcase) {
     if(job.gold) {
         rse::geometry::prepareStudio(job,paths.modules);
         rse::geometry::writeStudioProfile(job,g);
+        try {
+            rse::assets::apply(job.source,g.officialModels);
+        } catch(const fs::filesystem_error&) {
+            throw hresult_invalid_argument(rse::i18n::label(L"Check access to the RSE models folder."));
+        }
     }
     if(job.sourceEngine) {
         if(g.steamId) {

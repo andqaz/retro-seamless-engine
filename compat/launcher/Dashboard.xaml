@@ -364,6 +364,14 @@
                             </StackPanel>
                         </Expander.Header>
                         <StackPanel Spacing="12">
+                            <Grid Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="8" Padding="16,12" ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="Official asset packs" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="PackInfo" Style="{StaticResource Detail}"/>
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" x:Name="OfficialModels" AutomationProperties.Name="Valve HD" VerticalAlignment="Center" OnContent="On" OffContent="Off"/>
+                            </Grid>
                     <Border x:Name="GeometryCard" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="8" Padding="16,12">
                         <StackPanel Spacing="8">
                         <Grid ColumnSpacing="14">

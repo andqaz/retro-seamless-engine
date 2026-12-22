@@ -98,6 +98,7 @@ void GameLibrary::loadDocument(const std::string& bytes) {
                group.GetNamedArray(L"controls").Size()!=g.layouts.size())
                 throw hresult_invalid_argument(L"Invalid input profiles.");
         }
+        g.officialModels=g.studioAvailable() && group.GetNamedBoolean(L"officialModels",false);
         g.optimize=group.GetNamedBoolean(L"optimize",true);
         g.trace=group.GetNamedBoolean(L"trace",true);
         auto choice=[&](const wchar_t* key,size_t count) {
@@ -182,6 +183,7 @@ std::string GameLibrary::document() const {
         o.SetNamedValue(L"displayHeight",JsonValue::CreateNumberValue(g.displaySize.height));
         o.SetNamedValue(L"screenMode",JsonValue::CreateNumberValue(int(g.screenMode)));
         if(g.external() || g.localModels())o.SetNamedValue(L"modelQuality",JsonValue::CreateNumberValue(g.modelQuality));
+        if(g.studioAvailable())o.SetNamedValue(L"officialModels",JsonValue::CreateBooleanValue(g.officialModels));
         writeVisuals(g,o,g);
         o.SetNamedValue(L"visualPreset",JsonValue::CreateNumberValue(static_cast<int>(g.quality)));
         JsonObject manual;

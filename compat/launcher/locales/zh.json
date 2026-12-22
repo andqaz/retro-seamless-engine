@@ -679,5 +679,12 @@
   "No matching artwork.": "未找到图片，请尝试其他名称。",
   "Select a title to preview its artwork.": "选择游戏以预览图片。",
   "Steam artwork unavailable. Try again.": "无法加载 Steam 图片，请重试。",
-  "Cannot save profile.": "无法保存配置。"
+  "Cannot save profile.": "无法保存配置。",
+  "Official asset packs": "官方资源包",
+  "Check access to the RSE models folder.": "请检查 RSE 模型文件夹的访问权限。",
+  "No supported official pack for this game. RSE effects work independently.": "此游戏没有受支持的官方资源包。RSE 效果可独立运行。",
+  "Valve HD is missing or incomplete. RSE will use the base models.": "Valve HD 缺失或不完整。RSE 将使用基础模型。",
+  "Valve HD models from your installation will be used.": "将使用已安装游戏中的 Valve HD 模型。",
+  "Valve HD is installed. Requires GPU post-processing and world lighting.": "已安装 Valve HD。需要启用 GPU 后处理和场景光照。",
+  "Valve HD": "Valve HD"
 }

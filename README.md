@@ -16,9 +16,15 @@ Use a game you already own. RSE keeps a per-game profile for rendering, display 
 
 Look at the guard’s uniform, the scientist’s cheek, then the shadows below the two walking characters. The comparison uses **classic models in both runs**, no HD pack, 1280 × 720. The control uses Valve rendering with `r_shadows 0` and RSE disabled. The second run uses Studio OpenGL. Animation can advance between captures. The brighter exposure is part of the combined result. [All five pairs and original PNGs](docs/guide/Half-Life.md).
 
+## Download for Windows 11 x64
+
+[Installer](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.0/RSE-1.0.0-Setup-x64.exe) · [Portable ZIP](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.0/RSE-1.0.0-win-x64.zip) · [SHA-256 checksums](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.0/SHA256SUMS.txt)
+
+Both editions include the local Windows App Runtime, Visual C++ runtime and SDL3. The installer runs per user and preserves user-data on uninstall. For the portable edition, extract the entire folder before launch. The binaries are unsigned. Supply your own games, drivers and any game-specific prerequisites.
+
 ## Quick start
 
-1. Use a personal installation of Windows 11 x64. [Build from source](docs/guide/Building.md) or extract a complete official package to a writable directory. Keep the runtime files together.
+1. Install RSE, extract the portable ZIP to a writable directory, or [build from source](docs/guide/Building.md).
 2. Open **RSE.exe → Library**. Select an installed Steam game, choose **Add a local game** (Ctrl+O), or import an RSE profile. Games and Steam credentials are never part of the distribution.
 3. Start with **Original**, then try **Balanced**. Inspect the active effects below the banner. Change one setting at a time between launches.
 4. Set the screen mode and frame cap. Check the control bindings before starting. Keep a backup of saves before preparing a working copy.

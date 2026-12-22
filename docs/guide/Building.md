@@ -14,6 +14,10 @@ python -m unittest compat.tests.test_portable
 
 The build switches between MSVC environments. The legacy modules are x86. The WinUI launcher and preparation helper are x64. Python packages the runtime, licenses, compiled translations and native modules. Inspect output/windows and keep the entire directory structure when extracting the ZIP.
 
+## Windows installer
+
+After the portable build, install Inno Setup 6.3 or later in the 6.x series on the build machine. From the repository root run `python -m compat.tools.installer`. The packager tests the ZIP, extracts only the distribution into a temporary directory and generates the per-user setup executable and SHA256SUMS.txt under output/windows.
+
 ## Localization
 
 The English labels are the source keys. The compiler creates eight RESW sets, runs MakePri and emits RSE.pri beside the XAML templates. The executable uses MRT Core contexts for language selection. Runtime-loaded templates receive escaped localized attributes. The Windows App Runtime has its own resources.pri. Keep the two files separate.
