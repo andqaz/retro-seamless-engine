@@ -1,0 +1,19 @@
+# From an installed game to a repeatable setup
+
+Extract the full Windows package into a writable directory. Run RSE.exe. Keep the resources, modules, licenses and runtime files together. A packaged build includes its Windows App Runtime. Development tools are only needed to compile the source.
+
+## Library
+
+- **Steam** — select an installed title. RSE uses Steam to launch the registered game. Steam must be able to run it on its own.
+- **Local** — press Ctrl+O and choose the game executable. Avoid selecting a shared folder or a setup utility. An adapter may need to prepare a copy of that directory.
+- **Profile** — import a .rseprofile file and point it to your installation when prompted. Inspect the overwrite confirmation. No executable is supplied in a profile.
+
+Use Ctrl+F to search. Enter selects the first match. Drag the library divider to resize it. Removing a library entry leaves the original installation in place.
+
+## A useful starting point
+
+Start with Original, native aspect ratio and the game’s usual frame cap. Save a well-lit view with a moving character. Try Balanced and compare the same view. Use High or Maximum only if fine textures remain stable in motion. Individual adjustments switch the selection to Custom. Check the active features line before launching again.
+
+Geometry, engine settings and frame effects are independent. For an untouched reference, disable geometry and launch the original executable without the RSE adapter. A profile named Original alone does not undo changes you made in the game.
+
+Steam descriptions depend on the languages supplied by the store. Local artwork can be attached to the profile. To change the launcher language, select it in Settings and restart RSE.
