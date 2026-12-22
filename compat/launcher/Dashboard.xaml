@@ -1,0 +1,822 @@
+<!-- Оболочка WinUI 3. Системные словари предоставляют шрифты, цвета, состояния
+     элементов и радиусы. Контроллер связывает профиль и измерения с представлением. -->
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid.Resources>
+        <ResourceDictionary>
+        <ResourceDictionary.ThemeDictionaries>
+            <ResourceDictionary x:Key="Default">
+                <AcrylicBrush x:Key="HeroGlass" TintColor="#272323" TintOpacity="0.64" FallbackColor="#302E2D"/>
+                <LinearGradientBrush x:Key="HeroShade" StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="#FF201E1E" Offset="0.25"/>
+                    <GradientStop Color="#EF201E1E" Offset="0.48"/>
+                    <GradientStop Color="#D8201E1E" Offset="0.63"/>
+                    <GradientStop Color="#10201E1E" Offset="0.81"/>
+                </LinearGradientBrush>
+            </ResourceDictionary>
+            <ResourceDictionary x:Key="Light">
+                <AcrylicBrush x:Key="HeroGlass" TintColor="#FAFAFA" TintOpacity="0.64" FallbackColor="#F4F3F2"/>
+                <LinearGradientBrush x:Key="HeroShade" StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="#FFFAF9F8" Offset="0.25"/>
+                    <GradientStop Color="#EFFAF9F8" Offset="0.48"/>
+                    <GradientStop Color="#D8FAF9F8" Offset="0.63"/>
+                    <GradientStop Color="#10FAF9F8" Offset="0.81"/>
+                </LinearGradientBrush>
+            </ResourceDictionary>
+            <ResourceDictionary x:Key="HighContrast">
+                <AcrylicBrush x:Key="HeroGlass" TintColor="#000000" TintOpacity="0.64" FallbackColor="#000000"/>
+                <LinearGradientBrush x:Key="HeroShade" StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="#FF000000" Offset="0.25"/>
+                    <GradientStop Color="#EF000000" Offset="0.48"/>
+                    <GradientStop Color="#D8000000" Offset="0.63"/>
+                    <GradientStop Color="#10000000" Offset="0.81"/>
+                </LinearGradientBrush>
+            </ResourceDictionary>
+        </ResourceDictionary.ThemeDictionaries>
+        <Style x:Key="Panel" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}"/>
+            <Setter Property="Padding" Value="16"/>
+        </Style>
+        <Style x:Key="Detail" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        </ResourceDictionary>
+    </Grid.Resources>
+    <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <Grid x:Name="PreparationBar" Grid.Row="2" Padding="20,12" ColumnSpacing="16" Visibility="Collapsed">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel Spacing="8">
+            <TextBlock x:Name="PreparationLabel" Text="Checking game files…" TextWrapping="Wrap"/>
+            <ProgressBar x:Name="PreparationProgress" Maximum="100" IsIndeterminate="True"/>
+        </StackPanel>
+        <Button Grid.Column="1" x:Name="CancelPreparation" Content="Cancel" VerticalAlignment="Center"/>
+    </Grid>
+    <TitleBar x:Name="Bar" Title="RSE" Subtitle="Compatibility Layer">
+        <TitleBar.IconSource>
+            <FontIconSource Glyph="&#xE7FC;"/>
+        </TitleBar.IconSource>
+        <TitleBar.Content>
+            <TextBox x:Name="GameSearch" PlaceholderText="Find a game (Ctrl+F)" ToolTipService.ToolTip="Enter opens the first profile. Esc clears the search." AutomationProperties.Name="Find a game" Width="420" Margin="0,4" VerticalAlignment="Center" MaxLength="100"/>
+        </TitleBar.Content>
+    </TitleBar>
+    <NavigationView Grid.Row="1" x:Name="Nav" PaneDisplayMode="Auto" OpenPaneLength="248"
+                    IsBackButtonVisible="Collapsed" IsSettingsVisible="False" Header="Library"
+                    IsTitleBarAutoPaddingEnabled="False" AlwaysShowHeader="False">
+        <NavigationView.PaneFooter>
+            <StackPanel>
+            <Button x:Name="SteamLibrary" HorizontalAlignment="Stretch" Margin="8,4" HorizontalContentAlignment="Left" ToolTipService.ToolTip="Library">
+                <Button.Content>
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <FontIcon Glyph="&#xE8F1;" FontSize="16"/>
+                        <TextBlock Text="Library"/>
+                    </StackPanel>
+                </Button.Content>
+                <Button.Flyout>
+                    <Flyout>
+                        <StackPanel Spacing="12" Width="320">
+                            <TextBlock Text="Installed on Steam" Style="{StaticResource SubtitleTextBlockStyle}"/>
+                            <ComboBox x:Name="SteamList" HorizontalAlignment="Stretch" AutomationProperties.Name="Installed games" PlaceholderText="Choose a game"/>
+                            <TextBlock x:Name="SteamInfo" Style="{StaticResource Detail}"/>
+                            <Button x:Name="AddSteam" Content="Add to library" Style="{StaticResource AccentButtonStyle}"/>
+                            <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
+                            <Button x:Name="AddGame" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <FontIcon Glyph="&#xE710;" FontSize="16"/>
+                                    <TextBlock Text="Add a local game (Ctrl+O)"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="ImportProfile" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <FontIcon Glyph="&#xE8B5;" FontSize="16"/>
+                                    <TextBlock Text="Import profile"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+            </StackPanel>
+        </NavigationView.PaneFooter>
+        <NavigationView.PaneCustomContent>
+            <Grid x:Name="GamePane" Height="240">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+                <TextBlock x:Name="GamesHeading" Margin="16,4,8,8" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.LiveSetting="Polite"/>
+                <ListView x:Name="GameList" Grid.Row="1" AutomationProperties.Name="Games" SelectionMode="Single"
+                          IsItemClickEnabled="True" SingleSelectionFollowsFocus="False">
+                    <ListView.ItemContainerTransitions>
+                        <TransitionCollection/>
+                    </ListView.ItemContainerTransitions>
+                    <ListView.ItemsPanel>
+                        <ItemsPanelTemplate><ItemsStackPanel CacheLength="0.5"/></ItemsPanelTemplate>
+                    </ListView.ItemsPanel>
+                    <ListView.ItemTemplate>
+                        <DataTemplate>
+                            <Grid ColumnSpacing="12" Height="36">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <ContentControl x:Name="GameIcon" IsTabStop="False" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                <TextBlock x:Name="GameName" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Grid>
+        </NavigationView.PaneCustomContent>
+        <NavigationView.FooterMenuItems>
+            <NavigationViewItem x:Name="Welcome" Content="Library" Icon="Home" Visibility="Collapsed"/>
+            <NavigationViewItem x:Name="Preferences" Content="Settings" Icon="Setting"/>
+        </NavigationView.FooterMenuItems>
+        <ScrollViewer x:Name="Scroller" HorizontalContentAlignment="Stretch" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
+            <Grid x:Name="Page" Padding="24" HorizontalAlignment="Stretch">
+                <StackPanel x:Name="SettingsPage" Visibility="Collapsed"/>
+                <StackPanel x:Name="EmptyLibrary" Visibility="Collapsed" Spacing="12" HorizontalAlignment="Center" MaxWidth="480" Margin="0,64,0,0">
+                    <Image x:Name="WelcomeIcon" Width="88" Height="88"/>
+                    <TextBlock Text="Add your first game" Style="{StaticResource TitleTextBlockStyle}" TextAlignment="Center" TextWrapping="Wrap"/>
+                    <TextBlock Text="RSE comes without games. Choose a game you own on this PC or select an installed title from your Steam library." TextAlignment="Center" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8" Margin="0,8,0,0">
+                        <Button x:Name="WelcomeAdd" Content="Add game" Style="{StaticResource AccentButtonStyle}"/>
+                        <Button x:Name="WelcomeSteam" Content="Steam library"/>
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="Profile" Spacing="10" Visibility="Collapsed">
+                    <Grid CornerRadius="12" Background="{ThemeResource LayerFillColorDefaultBrush}">
+                        <Border x:Name="Hero" Visibility="Collapsed"/>
+                        <Border Background="{ThemeResource HeroShade}"/>
+                        <Border x:Name="CompactTint" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" Opacity="0.8" Visibility="Collapsed"/>
+                        <StackPanel>
+                    <Grid x:Name="GameHeader" Padding="28" ColumnSpacing="22" RowSpacing="16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="0.55*"/></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <Border x:Name="Artwork" Grid.RowSpan="2" Width="142" Height="213" CornerRadius="8" VerticalAlignment="Center" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                            <Image x:Name="Cover" Stretch="UniformToFill" AutomationProperties.AccessibilityView="Raw"/>
+                        </Border>
+                        <StackPanel x:Name="HeroText" Grid.Column="1" Spacing="5" VerticalAlignment="Bottom">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE7FC;" FontSize="15"/>
+                                <TextBlock x:Name="GameOrigin" Style="{StaticResource Detail}"/>
+                            </StackPanel>
+                            <TextBlock x:Name="Title" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="GameStory" Visibility="Collapsed" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        </StackPanel>
+                        <StackPanel x:Name="Actions" Grid.Column="1" Grid.Row="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button x:Name="Play" Style="{StaticResource AccentButtonStyle}" MinWidth="128" Height="38">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Path Width="13" Height="14" Stretch="Fill" VerticalAlignment="Center" Fill="{Binding Foreground, ElementName=Play}" Data="M1,1 Q1,0 2,0.5 L13,6.5 Q14,7 13,7.5 L2,13.5 Q1,14 1,13 Z"/>
+                                        <TextBlock x:Name="PlayLabel" Text="Launch game"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="Folder" Height="38" AutomationProperties.Name="Open game folder" ToolTipService.ToolTip="Open game folder">
+                                    <FontIcon Glyph="&#xE8B7;" FontSize="16"/>
+                                </Button>
+                                <Button x:Name="Diagnostics" Height="38" AutomationProperties.Name="Export diagnostics" ToolTipService.ToolTip="Export diagnostics to the reports folder">
+                                    <FontIcon Glyph="&#xE9D9;" FontSize="16"/>
+                                </Button>
+                                <Button x:Name="RemoveGame" Height="38" Visibility="Collapsed"
+                                        AutomationProperties.Name="Remove from library" ToolTipService.ToolTip="Remove from library">
+                                    <FontIcon Glyph="&#xE74D;" FontSize="16"/>
+                                    <Button.Flyout>
+                                        <Flyout>
+                                            <StackPanel Spacing="12" MaxWidth="300">
+                                                <TextBlock x:Name="RemoveTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
+                                                <TextBlock TextWrapping="Wrap" Text="Remove this profile and its settings? Game files will stay on disk."/>
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <Button x:Name="CancelRemove" Content="Cancel"/>
+                                                    <Button x:Name="ConfirmRemove" Content="Remove profile"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Flyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </StackPanel>
+                            <ComboBox x:Name="QualityPreset" Width="172" Height="38" Padding="8,1,8,1"
+                                      HorizontalAlignment="Left" VerticalContentAlignment="Center"
+                                      ToolTipService.ToolTip="Graphics profile" AutomationProperties.Name="Graphics profile">
+                                <ComboBoxItem Content="Original"/>
+                                <ComboBoxItem Content="Balanced"/>
+                                <ComboBoxItem Content="High"/>
+                                <ComboBoxItem Content="Maximum"/>
+                                <ComboBoxItem Content="Custom"/>
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
+                    <Border Background="{ThemeResource HeroGlass}" Padding="18,12" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                        <StackPanel Spacing="8">
+                            <Grid x:Name="HeroStats" ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <Grid x:Name="HeroStat0" Grid.Column="0" ColumnSpacing="10" VerticalAlignment="Center">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE7F4;" FontSize="24"/>
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Text="Resolution" Style="{StaticResource Detail}"/>
+                                        <TextBlock x:Name="HeroSize" Style="{StaticResource BodyStrongTextBlockStyle}" MinHeight="20" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Grid x:Name="HeroStat1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1,0,0,0" Padding="12,0,0,0" Grid.Column="1" ColumnSpacing="10" VerticalAlignment="Center">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE9D9;" FontSize="24"/>
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Text="Frame limit" Style="{StaticResource Detail}"/>
+                                        <TextBlock x:Name="HeroRate" Style="{StaticResource BodyStrongTextBlockStyle}" MinHeight="20" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Grid x:Name="HeroStat2" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1,0,0,0" Padding="12,0,0,0" Grid.Column="2" ColumnSpacing="10" VerticalAlignment="Center">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE790;" FontSize="24"/>
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Text="Renderer" Style="{StaticResource Detail}"/>
+                                        <TextBlock x:Name="HeroRenderer" Style="{StaticResource BodyStrongTextBlockStyle}" MinHeight="20" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Grid>
+                            <TextBlock x:Name="Mode" Style="{StaticResource Detail}"/>
+                        </StackPanel>
+                    </Border>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="WindowStatus" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" Visibility="Collapsed"/>
+                    <InfoBar x:Name="LaunchNotice" IsClosable="True" IsOpen="False">
+                        <InfoBar.ActionButton>
+                            <Button x:Name="RepairPath" Content="Locate game" Visibility="Collapsed"/>
+                        </InfoBar.ActionButton>
+                    </InfoBar>
+                    <Border x:Name="PreparationCard" Style="{StaticResource Panel}" Visibility="Collapsed">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Spacing="4">
+                                <TextBlock x:Name="PreparationTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="PreparationInfo" Style="{StaticResource Detail}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" x:Name="LaunchOriginal" Content="Launch original" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+                    <Expander x:Name="DisplayGroup" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <Expander.Header>
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <FontIcon Glyph="&#xE7F4;" FontSize="20"/>
+                                <TextBlock Text="Display and performance" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Expander.Header>
+                        <StackPanel Spacing="12">
+                    <TextBlock x:Name="QualityHelp" Style="{StaticResource Detail}"/>
+                    <Border x:Name="ScreenCard" Style="{StaticResource Panel}">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="22"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE7F4;" FontSize="20"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="Display mode" TextWrapping="Wrap" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                                    <TextBlock x:Name="DesktopSize" Style="{StaticResource Detail}"/>
+                                </StackPanel>
+                                <ComboBox Grid.Column="2" x:Name="ScreenMode" MinWidth="158" MaxWidth="240" VerticalAlignment="Center"
+                                          AutomationProperties.Name="Display mode"/>
+                            </Grid>
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+                                <ComboBox x:Name="Aspect" Header="Aspect ratio" HorizontalAlignment="Stretch"/>
+                                <ComboBox x:Name="Resolution" Header="Resolution" Grid.Column="1" HorizontalAlignment="Stretch"/>
+                            </Grid>
+                            <TextBlock x:Name="DisplayInfo" Style="{StaticResource Detail}"/>
+                        </StackPanel>
+                    </Border>
+                    <StackPanel x:Name="GameSettings" Spacing="8">
+                        <Grid>
+                            <TextBlock Text="Game settings" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center"/>
+                            <Button x:Name="Reset" HorizontalAlignment="Right" Content="Restore defaults" Style="{StaticResource SubtleButtonStyle}"/>
+                        </Grid>
+                        <Border Style="{StaticResource Panel}" Padding="0">
+                            <StackPanel>
+                                <Grid x:Name="LimitRow" Padding="16,12" ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE9D9;" FontSize="20"/>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock Text="Frame limit" TextWrapping="Wrap"/>
+                                        <TextBlock Text="Frames per second" Style="{StaticResource Detail}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <Slider x:Name="Limit" Width="176" Minimum="10" Maximum="240" StepFrequency="1"
+                                                AutomationProperties.Name="Frame limit in FPS"/>
+                                        <NumberBox x:Name="Fps" Width="96" Minimum="10" Maximum="240" SmallChange="1"
+                                                   SpinButtonPlacementMode="Compact" AutomationProperties.Name="Frames per second"/>
+                                        <Button x:Name="Presets" ToolTipService.ToolTip="Frame rate presets" AutomationProperties.Name="Frame rate presets">
+                                            <FontIcon Glyph="&#xE712;" FontSize="16"/>
+                                            <Button.Flyout>
+                                                <MenuFlyout>
+                                                    <MenuFlyoutItem x:Name="F30" Text="30 FPS"/>
+                                                    <MenuFlyoutItem x:Name="F60" Text="60 FPS"/>
+                                                    <MenuFlyoutItem x:Name="F90" Text="90 FPS"/>
+                                                    <MenuFlyoutItem x:Name="F120" Text="120 FPS"/>
+                                                </MenuFlyout>
+                                            </Button.Flyout>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                                <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
+                                <Grid x:Name="OptimizeRow" Padding="16,12" ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE950;" FontSize="20"/>
+                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock x:Name="Option" Text="Optimization" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="OptionHelp" Text="" Style="{StaticResource Detail}"/>
+                                    </StackPanel>
+                                    <ToggleSwitch Grid.Column="2" x:Name="Optimize" OnContent="On" OffContent="Off" AutomationProperties.Name="Optimization" VerticalAlignment="Center"/>
+                                </Grid>
+                                <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
+                                <Grid x:Name="TraceRow" Padding="16,12" ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE9D2;" FontSize="20"/>
+                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TraceLabel" Text="Record frame times" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="TraceHelp" Text="Save frame intervals for performance analysis." Style="{StaticResource Detail}"/>
+                                    </StackPanel>
+                                    <ToggleSwitch Grid.Column="2" x:Name="Trace" OnContent="On" OffContent="Off" AutomationProperties.Name="Record frame times" VerticalAlignment="Center"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                            <TextBlock x:Name="LocalAdvice" Style="{StaticResource Detail}" Text="Set resolution and controls in the game. For Enhance, choose a windowed SDR mode."/>
+                            <StackPanel x:Name="EngineOptions" Spacing="10" Visibility="Collapsed">
+
+                                <ComboBox x:Name="GoldRate" Header="Engine frame limit" HorizontalAlignment="Stretch">
+                                    <ComboBoxItem Content="60 FPS"/>
+                                    <ComboBoxItem Content="75 FPS"/>
+                                    <ComboBoxItem Content="90 FPS"/>
+                                    <ComboBoxItem Content="100 FPS"/>
+                                </ComboBox>
+                            </StackPanel>
+
+
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="SurfaceGroup" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <Expander.Header>
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <FontIcon Glyph="&#xE8A5;" FontSize="20"/>
+                                <TextBlock Text="Geometry and detail" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Expander.Header>
+                        <StackPanel Spacing="12">
+                    <Border x:Name="GeometryCard" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="8" Padding="16,12">
+                        <StackPanel Spacing="8">
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Spacing="4">
+                                <TextBlock x:Name="GeometryHeading" Text="RSE Geometry Engine" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                                <TextBlock x:Name="GeometryWarning" Text="Offline play only. Scan models before launch and reuse the result. A separate mod or full game copy may require extra disk space and separate saves." Style="{StaticResource Detail}"/>
+                                <TextBlock x:Name="GeometryStatus" Style="{StaticResource Detail}" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                            <ComboBox Grid.Column="1" x:Name="ModelQuality" MinWidth="148" VerticalAlignment="Center" AutomationProperties.Name="Geometry quality">
+                                <ComboBoxItem Content="Off"/>
+                                <ComboBoxItem Content="Balanced"/>
+                                <ComboBoxItem Content="High"/>
+                                <ComboBoxItem Content="Ultra"/>
+                                <ComboBoxItem Content="Ultra+ · Dense"/>
+                            </ComboBox>
+                        </Grid>
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Screen contours" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    <Slider Grid.Column="1" x:Name="GeometryLevel" Minimum="0" Maximum="100" StepFrequency="1" AutomationProperties.Name="Screen contours"/>
+                                    <TextBlock Grid.Column="2" x:Name="GeometryValue" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                </Grid>
+                        </StackPanel>
+                    </Border>
+
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="EnhancePanel" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <Expander.Header>
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <FontIcon Glyph="&#xE790;" FontSize="20"/>
+                                <TextBlock Text="Lighting and image quality" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Expander.Header>
+                        <StackPanel Spacing="8">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="GPU post-processing"/>
+                                    <TextBlock Style="{StaticResource Detail}" Text="Adjust the entire frame, including text and menus."/>
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" x:Name="Enhance" AutomationProperties.Name="RSE Enhance" OnContent="On" OffContent="Off"/>
+                            </Grid>
+                                <ToggleSwitch x:Name="SourceShading" Visibility="Collapsed" Header="World lighting and shadows"
+                                    AutomationProperties.Name="World lighting and shadows" OnContent="On" OffContent="Off"/>
+                            <ToggleSwitch x:Name="WindowFilter" Header="Window filter · Experimental" OnContent="Direct3D 11" OffContent="In-game"/>
+                            <TextBlock x:Name="CaptureInfo" Style="{StaticResource Detail}" TextWrapping="Wrap" Text="Choose screen effects before launching. Prepared models use a separate setting. Use windowed or borderless SDR. Ctrl+F10 saves a comparison with effects on and Split comparison off."/>
+
+                            <Button x:Name="GeometryPass" Content="Geometry Enhance" ToolTipService.ToolTip="Enable geometry at 85% using the window filter if needed"/>
+                            <ComboBox x:Name="Reconstruction" Header="Frame reconstruction" HorizontalAlignment="Stretch" AutomationProperties.Name="Frame reconstruction">
+                                <ComboBoxItem Content="Classic"/>
+                                <ComboBoxItem Content="Spatial · single frame"/>
+                                <ComboBoxItem Content="Temporal · two frames"/>
+                                <ComboBoxItem Content="Pixel grid · 2× blocks"/>
+                            </ComboBox>
+                            <TextBlock x:Name="ReconstructionHint" Style="{StaticResource Detail}" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="GeometryHint" Style="{StaticResource Detail}"/>
+                            <Button x:Name="WindowRelief" Content="Enable window filter + Relief" ToolTipService.ToolTip="Capture this game window in SDR for D3D11 processing."/>
+                            <Grid x:Name="DetailRow" ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Adaptive sharpness" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                <Slider Grid.Column="1" x:Name="DetailLevel" Minimum="0" Maximum="100" StepFrequency="1" AutomationProperties.Name="Adaptive sharpness"/>
+                                <TextBlock Grid.Column="2" x:Name="DetailValue" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Grid x:Name="ColorRow" ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Color boost" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                <Slider Grid.Column="1" x:Name="ColorLevel" Minimum="0" Maximum="100" StepFrequency="1" AutomationProperties.Name="Color boost"/>
+                                <TextBlock Grid.Column="2" x:Name="ColorValue" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Grid x:Name="EdgeRow" ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Diagonal smoothing" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                <Slider Grid.Column="1" x:Name="EdgeLevel" Minimum="0" Maximum="100" StepFrequency="1" AutomationProperties.Name="Diagonal smoothing"/>
+                                <TextBlock Grid.Column="2" x:Name="EdgeValue" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <StackPanel x:Name="NeuralPanel" Spacing="8">
+                                <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
+                                <TextBlock Text="Neural detail" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                                <TextBlock Text="Window filter uses nearby light to bring out texture and existing shadows. Adjust Surface, Scene shading and Glow before launching." Style="{StaticResource Detail}"/>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="ClassicPass" Content="Classic"/>
+                                    <Button x:Name="NaturalPass" Content="Natural"/>
+                                    <Button x:Name="VividPass" Content="Vivid"/>
+                                    <Button x:Name="ReliefPass" Content="Relief"/>
+                                </StackPanel>
+                                <Grid x:Name="RecoveryRow" ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Detail recovery" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    <Slider Grid.Column="1" x:Name="RecoveryLevel" Minimum="0" Maximum="100" StepFrequency="1" AutomationProperties.Name="Detail recovery"/>
+                                    <TextBlock Grid.Column="2" x:Name="RecoveryValue" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Grid x:Name="LightRow" ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Adaptive lighting" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    <Slider Grid.Column="1" x:Name="LightLevel" Minimum="0" Maximum="100" StepFrequency="1" AutomationProperties.Name="Adaptive lighting"/>
+                                    <TextBlock Grid.Column="2" x:Name="LightValue" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Surface contrast" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    <Slider Grid.Column="1" x:Name="SurfaceLevel" Minimum="0" Maximum="100" StepFrequency="1" AutomationProperties.Name="Surface contrast"/>
+                                    <TextBlock Grid.Column="2" x:Name="SurfaceValue" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Highlight glow" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    <Slider Grid.Column="1" x:Name="GlowLevel" Minimum="0" Maximum="100" StepFrequency="1" AutomationProperties.Name="Highlight glow"/>
+                                    <TextBlock Grid.Column="2" x:Name="GlowValue" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Button x:Name="AtmospherePass" Content="Atmosphere" ToolTipService.ToolTip="Apply the scene lighting preset"/>
+                                <TextBlock Text="Restore shading in textured surfaces, clothing and faces. Lower the amount if fine patterns shimmer." Style="{StaticResource Detail}"/>
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Scene shading" VerticalAlignment="Center"/>
+                                    <Slider Grid.Column="1" x:Name="AtmosphereLevel" Minimum="0" Maximum="100" StepFrequency="1" AutomationProperties.Name="Scene shading"/>
+                                    <TextBlock Grid.Column="2" x:Name="AtmosphereValue" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <ToggleSwitch x:Name="ComparePass" Header="Split comparison" OnContent="Original left · Enhanced right" OffContent="Off"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="GraphicsPanel" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <Expander.Header>
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <FontIcon Glyph="&#xE7F4;" FontSize="20"/>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Graphics"/>
+                                    <TextBlock x:Name="VideoSummary" Style="{StaticResource Detail}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Expander.Header>
+                        <StackPanel Spacing="12">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Anisotropic filtering" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Keep angled surfaces sharp in the distance." Style="{StaticResource Detail}"/>
+                                </StackPanel>
+                                <ComboBox x:Name="Filter" Grid.Column="1" MinWidth="144" VerticalAlignment="Center"
+                                          AutomationProperties.Name="Anisotropic filtering"/>
+                            </Grid>
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Smooth mip transitions" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Blend adjacent texture levels where available." Style="{StaticResource Detail}"/>
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" x:Name="Smooth" OnContent="On" OffContent="Off"
+                                              AutomationProperties.Name="Smooth mip transitions"/>
+                            </Grid>
+                            <Grid x:Name="WorldRow" ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="2× environment textures" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Walls, floors, terrain and grass. Uses precomputed textures in a separate local game folder." Style="{StaticResource Detail}"/>
+                                </StackPanel>
+                                <ToggleSwitch x:Name="WorldTextures" Grid.Column="1" OnContent="On" OffContent="Off" AutomationProperties.Name="2× environment textures"/>
+                            </Grid>
+                            <Grid x:Name="TextureRow" ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="2× model textures" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Use locally upscaled character textures. Each combination of model options has its own saves and settings. Disable both for online play." Style="{StaticResource Detail}"/>
+                                </StackPanel>
+                                <ToggleSwitch x:Name="HdTextures" Grid.Column="1" OnContent="On" OffContent="Off" AutomationProperties.Name="2× model textures"/>
+                            </Grid>
+                            <Grid x:Name="MeshRow" ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Smooth 3D models" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Use precomputed vertices and normals for smoother character silhouettes." Style="{StaticResource Detail}"/>
+                                </StackPanel>
+                                <ToggleSwitch x:Name="SmoothModels" Grid.Column="1" OnContent="On" OffContent="Off" AutomationProperties.Name="Smooth 3D models"/>
+                            </Grid>
+                            <Button x:Name="BuildModels" Visibility="Collapsed" Content="Prepare 3D models" ToolTipService.ToolTip="Build a separate model pack from this copy without launching the game."/>
+                            <Grid x:Name="EffectsRow" ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2">
+                                    <TextBlock x:Name="EffectsTitle" Text="Enhanced world detail" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="EffectsInfo" Text="Enable dynamic lights, detailed skies and smoother curves. The game may save these settings." Style="{StaticResource Detail}"/>
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" x:Name="Effects" OnContent="On" OffContent="Off"
+                                              AutomationProperties.Name="Enhanced world detail"/>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button x:Name="Original" Content="Game filtering"/>
+                                <Button x:Name="Balanced" Content="Balanced"/>
+                                <Button x:Name="DetailPreset" Content="High detail"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="LocalControls" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <Expander.Header>
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <FontIcon Glyph="&#xE765;" FontSize="20"/>
+                                <TextBlock Text="Controls"/>
+                            </StackPanel>
+                        </Expander.Header>
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Configure controls in the game." Style="{StaticResource Detail}"/>
+                            <ToggleSwitch x:Name="WasdArrows" Header="WASD → ↑ ← ↓ →  ·  F8" OnContent="On" OffContent="Off"/>
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="ControlsPanel" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <Expander.Header>
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <FontIcon Glyph="&#xE765;" FontSize="20"/>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Controls"/>
+                                    <TextBlock x:Name="ControlsSummary" Style="{StaticResource Detail}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Expander.Header>
+                        <StackPanel Spacing="12">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="Layouts" AutomationProperties.Name="Active profile" HorizontalAlignment="Stretch"/>
+                                <Button x:Name="NewLayout" Grid.Column="1" Content="+ New"/>
+                                <Button x:Name="CopyLayout" Grid.Column="2" ToolTipService.ToolTip="Duplicate profile" AutomationProperties.Name="Duplicate profile"><FontIcon Glyph="&#xE8C8;" FontSize="16"/></Button>
+                                <Button x:Name="RenameLayout" Grid.Column="3" ToolTipService.ToolTip="Rename profile" AutomationProperties.Name="Rename profile"><FontIcon Glyph="&#xE70F;" FontSize="16"/></Button>
+                                <Button x:Name="DeleteLayout" Grid.Column="4" ToolTipService.ToolTip="Delete profile" AutomationProperties.Name="Delete profile"><FontIcon Glyph="&#xE74D;" FontSize="16"/></Button>
+                            </Grid>
+                            <Grid x:Name="EditLayout" Visibility="Collapsed" ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBox x:Name="LayoutName" MaxLength="40" PlaceholderText="Profile name" AutomationProperties.Name="Profile name"/>
+                                <Button x:Name="ApplyLayout" Grid.Column="1" Style="{StaticResource AccentButtonStyle}"/>
+                                <Button x:Name="CancelLayout" Grid.Column="2" Content="Cancel"/>
+                            </Grid>
+                            <TextBlock x:Name="ProfileMessage" Visibility="Collapsed" Style="{StaticResource Detail}" AutomationProperties.LiveSetting="Polite"/>
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <ToggleSwitch x:Name="ModernControls" Header="Apply bindings" OnContent="On" OffContent="Off"/>
+                                <ToggleSwitch x:Name="PadEnabled" Grid.Column="1" Header="Gamepad" OnContent="On" OffContent="Off"/>
+                            </Grid>
+                            <TextBlock x:Name="DeviceStatus" Style="{StaticResource Detail}"/>
+                            <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                                <Border x:Name="DataTable" MinWidth="590" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6">
+                                    <Grid>
+                                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                        <Grid Padding="12,10" ColumnSpacing="10" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="1.25*"/><ColumnDefinition Width="1.1*"/>
+                                                <ColumnDefinition/><ColumnDefinition/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Action" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                                            <TextBlock Grid.Column="1" Text="Key / mouse" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                                            <TextBlock Grid.Column="2" Text="Xbox" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                                            <TextBlock Grid.Column="3" Text="DualShock" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                                        </Grid>
+                                        <ScrollViewer Grid.Row="1" MaxHeight="352" VerticalScrollBarVisibility="Auto">
+                                            <StackPanel x:Name="BindingRows" AutomationProperties.Name="Control assignments"/>
+                                        </ScrollViewer>
+                                    </Grid>
+                                </Border>
+                            </ScrollViewer>
+                            <Grid x:Name="PadOptions" ColumnSpacing="20">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <Slider x:Name="LookSpeed" Header="Right stick speed" Minimum="25" Maximum="250" StepFrequency="5"/>
+                                <Slider Grid.Column="1" x:Name="Deadzone" Header="Stick dead zone" Minimum="5" Maximum="40" StepFrequency="1"/>
+                            </Grid>
+                            <Grid x:Name="MouseOptions" ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="56"/></Grid.ColumnDefinitions>
+                                <Slider x:Name="MouseSpeed" Header="Mouse sensitivity" Minimum="25" Maximum="250" StepFrequency="5"/>
+                                <TextBlock x:Name="MouseValue" Grid.Column="1" VerticalAlignment="Bottom" Margin="0,0,0,8"/>
+                            </Grid>
+                            <TextBlock x:Name="ControlsNote" Style="{StaticResource Detail}"/>
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="ComparePanel" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <Expander.Header>
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE91B;" FontSize="20"/>
+                                <TextBlock Grid.Column="1" Text="Gameplay &amp; visual comparison" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Expander.Header>
+                        <StackPanel Spacing="10">
+                            <TextBlock x:Name="CompareNotes" TextWrapping="Wrap"/>
+                            <Button x:Name="TestScene" Content="Launch test scene" ToolTipService.ToolTip="Start a local level or demo with the current settings. Exit through the game menu."/>
+                            <TextBlock x:Name="CompareRecipe" Style="{StaticResource Detail}"/>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <ComboBox x:Name="Pairs" HorizontalAlignment="Stretch" PlaceholderText="No comparisons yet" AutomationProperties.Name="Saved comparisons"/>
+                                <Button Grid.Column="1" x:Name="PairFolder" Content="Open files"/>
+                            </Grid>
+                            <StackPanel x:Name="PreviewPanel" Spacing="8" Visibility="Collapsed">
+                                <TextBlock x:Name="PairSettings" Style="{StaticResource Detail}"/>
+                                <Grid x:Name="PairView" MaxHeight="510" Background="Black" CornerRadius="6">
+                                    <Image x:Name="AfterImage" Stretch="Uniform" AutomationProperties.Name="Enhanced frame"/>
+                                    <Grid x:Name="BeforeLayer" IsHitTestVisible="False">
+                                        <Image x:Name="BeforeImage" Stretch="Uniform" AutomationProperties.Name="Original frame"/>
+                                    </Grid>
+                                    <Border x:Name="Divider" HorizontalAlignment="Left" Width="2" Background="White" IsHitTestVisible="False"/>
+                                </Grid>
+                                <Grid>
+                                    <TextBlock Text="Original" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                                    <TextBlock Text="Enhanced" HorizontalAlignment="Right" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                                </Grid>
+                                <Slider x:Name="Wipe" Minimum="0" Maximum="100" Value="50" StepFrequency="1" AutomationProperties.Name="Original image percentage"/>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="OnlyBefore" Content="Original"/>
+                                    <Button x:Name="BothFrames" Content="Split"/>
+                                    <Button x:Name="OnlyAfter" Content="Enhanced"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Detail}" Text="To save a pair, enable Window filter and GPU post-processing, turn off Split comparison and press Ctrl+F10. Use windowed SDR."/>
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="ProfileGroup" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <Expander.Header>
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <FontIcon Glyph="&#xE8B7;" FontSize="20"/>
+                                <TextBlock Text="Game profile" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Expander.Header>
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="Share settings and artwork in one .rseprofile file. Game files and local paths stay on this PC." Style="{StaticResource Detail}"/>
+                            <Button x:Name="ExportProfile" Content="Export profile"/>
+                            <TextBlock Text="Artwork from Steam" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBox x:Name="ArtQuery" MaxLength="100" PlaceholderText="Game title" AutomationProperties.Name="Game title"/>
+                                <Button x:Name="ArtSearch" Grid.Column="1" Content="Search Steam"/>
+                            </Grid>
+                            <TextBlock x:Name="ArtStatus" TextWrapping="Wrap" Style="{StaticResource Detail}" AutomationProperties.LiveSetting="Polite"/>
+                            <ComboBox x:Name="ArtResults" Visibility="Collapsed" HorizontalAlignment="Stretch" AutomationProperties.Name="Artwork from Steam"/>
+                            <Grid x:Name="ArtPreview" Visibility="Collapsed" Height="112" ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="76"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <Image x:Name="ArtPoster" Stretch="Uniform"/>
+                                <Image x:Name="ArtHero" Grid.Column="1" Stretch="Uniform"/>
+                            </Grid>
+                            <Button x:Name="ArtApply" Visibility="Collapsed" Content="Save artwork to profile"/>
+                            <Button x:Name="ClearArtwork" Content="Reset artwork"/>
+                            <StackPanel x:Name="CustomArtwork" Spacing="8">
+                                <TextBlock Text="PNG or JPEG · up to 12 MB each" Style="{StaticResource Detail}"/>
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                    <Button x:Name="ChooseCover" HorizontalAlignment="Stretch" Content="Choose cover"/>
+                                    <Button x:Name="ChooseBanner" Grid.Column="1" HorizontalAlignment="Stretch" Content="Choose banner"/>
+                                </Grid>
+                            </StackPanel>
+                    <Border x:Name="LocalPanel" Style="{StaticResource Panel}" Visibility="Collapsed">
+                        <StackPanel Spacing="10">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LocalType" Text="Local game" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" x:Name="LocalReset" Content="Restore defaults" Style="{StaticResource SubtleButtonStyle}"/>
+                            </Grid>
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LocalPath" VerticalAlignment="Center" IsTextSelectionEnabled="True" Style="{StaticResource Detail}"/>
+                                <Button x:Name="LocateGame" Grid.Column="1" Content="Locate game"/>
+                            </Grid>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBox x:Name="LocalName" MaxLength="100" AutomationProperties.Name="Display name"/>
+                                <Button Grid.Column="1" x:Name="RenameGame" Content="Rename"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="NetworkPanel" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <Expander.Header>
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <FontIcon Glyph="&#xE968;" FontSize="20"/>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Multiplayer"/>
+                                    <TextBlock x:Name="NetworkSummary" Style="{StaticResource Detail}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Expander.Header>
+                        <StackPanel Spacing="12">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <ComboBox x:Name="Adapter" Header="Network adapter (IPv4)" HorizontalAlignment="Stretch"/>
+                                <Button Grid.Column="1" x:Name="RefreshNetwork" VerticalAlignment="Bottom" AutomationProperties.Name="Refresh adapters" ToolTipService.ToolTip="Refresh adapters">
+                                    <FontIcon Glyph="&#xE72C;" FontSize="16"/>
+                                </Button>
+                            </Grid>
+                            <TextBlock x:Name="NetworkInfo" Style="{StaticResource Detail}"/>
+                            <StackPanel x:Name="QuakeNetwork" Spacing="8">
+                                <NumberBox x:Name="LocalPort" Header="Local UDP port" Minimum="1" Maximum="65535" SmallChange="1"
+                                           SpinButtonPlacementMode="Compact" Width="168" HorizontalAlignment="Left"/>
+                                <CheckBox x:Name="Join" Content="Connect to server at launch"/>
+                                <TextBox x:Name="Server" Header="Server address" PlaceholderText="game.example.org:27960" MaxLength="206" IsSpellCheckEnabled="False"/>
+                            </StackPanel>
+                            <Button x:Name="CheckNetwork" Content="Test local UDP"/>
+                            <TextBlock x:Name="NetworkResult" Style="{StaticResource Detail}" IsTextSelectionEnabled="True" AutomationProperties.LiveSetting="Polite"/>
+                        </StackPanel>
+                    </Expander>
+                    <StackPanel x:Name="AnalysisSection" Spacing="8">
+                        <Grid x:Name="AnalysisHeader" RowSpacing="8">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <TextBlock Text="Performance" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" x:Name="Filters" Orientation="Horizontal" Spacing="8">
+                                <ComboBox x:Name="Recording" AutomationProperties.Name="Recording history" Width="208"/>
+                                <ComboBox x:Name="Period" AutomationProperties.Name="Time range" SelectedIndex="0" Width="156">
+                                    <ComboBoxItem Content="Last 240 frames"/>
+                                    <ComboBoxItem Content="Full session"/>
+                                </ComboBox>
+                                <Button x:Name="Export" ToolTipService.ToolTip="Export latest recording as CSV" AutomationProperties.Name="Export latest recording as CSV">
+                                    <FontIcon Glyph="&#xE896;" FontSize="16"/>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                        <Border Style="{StaticResource Panel}">
+                            <StackPanel Spacing="12">
+                                <Grid x:Name="Metrics" RowSpacing="8" ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                    <StackPanel x:Name="Metric0" Grid.Column="0">
+                                        <TextBlock Text="Average FPS" Style="{StaticResource Detail}"/>
+                                        <TextBlock x:Name="Value0" Style="{StaticResource SubtitleTextBlockStyle}" Text="—"/>
+                                    </StackPanel>
+                                    <StackPanel x:Name="Metric1" Grid.Column="1">
+                                        <TextBlock Text="1% low FPS" Style="{StaticResource Detail}"/>
+                                        <TextBlock x:Name="Value1" Style="{StaticResource SubtitleTextBlockStyle}" Text="—"/>
+                                    </StackPanel>
+                                    <StackPanel x:Name="Metric2" Grid.Column="2">
+                                        <TextBlock Text="95th percentile (ms)" Style="{StaticResource Detail}"/>
+                                        <TextBlock x:Name="Value2" Style="{StaticResource SubtitleTextBlockStyle}" Text="—"/>
+                                    </StackPanel>
+                                    <StackPanel x:Name="Metric3" Grid.Column="3">
+                                        <TextBlock Text="Longest frame (ms)" Style="{StaticResource Detail}"/>
+                                        <TextBlock x:Name="Value3" Style="{StaticResource SubtitleTextBlockStyle}" Text="—"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Grid Height="88" x:Name="Plot" Background="{ThemeResource ControlFillColorSecondaryBrush}" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="4">
+                                    <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" VerticalAlignment="Center"/>
+                                    <Polyline x:Name="Chart" Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="2" Stretch="None"/>
+                                    <TextBlock x:Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center" Text="No frames recorded" Visibility="Collapsed"/>
+                                </Grid>
+                                <TextBlock x:Name="Range" Style="{StaticResource Detail}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <TextBlock x:Name="Hint" Style="{StaticResource Detail}"/>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </NavigationView>
+    <Border x:Name="PaneGrip" Grid.Row="1" Width="8" HorizontalAlignment="Left"
+            Background="Transparent" Visibility="Collapsed" ManipulationMode="None">
+        <Border x:Name="PaneLine" Width="2" Opacity="0" CornerRadius="1"
+                Background="{ThemeResource AccentFillColorDefaultBrush}"/>
+    </Border>
+</Grid>

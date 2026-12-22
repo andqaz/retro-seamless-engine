@@ -1,0 +1,256 @@
+<!-- Глобальные параметры WinUI. Элементы управления сохраняются через settings.cpp. -->
+<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Spacing="4">
+    <StackPanel.Resources>
+        <Style x:Key="SettingCard" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}"/>
+            <Setter Property="Padding" Value="16,12"/>
+            <Setter Property="MinHeight" Value="68"/>
+        </Style>
+        <Style x:Key="SettingDetail" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="Section" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+            <Setter Property="Margin" Value="0,20,0,4"/>
+        </Style>
+    </StackPanel.Resources>
+    <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}"/>
+    <Border Style="{StaticResource SettingCard}" Margin="0,12,0,0">
+        <Grid ColumnSpacing="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="22"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <FontIcon Glyph="&#xF2B7;" FontSize="20"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="Language" TextWrapping="Wrap"/>
+                <TextBlock Text="Restart RSE to apply the language." Style="{StaticResource SettingDetail}"/>
+            </StackPanel>
+            <ComboBox x:Name="LanguageChoice" AutomationProperties.Name="Language" MinWidth="154" Grid.Column="2" VerticalAlignment="Center">
+                <ComboBoxItem Content="Windows language"/>
+                <ComboBoxItem Content="English"/>
+                <ComboBoxItem Content="简体中文"/>
+                <ComboBoxItem Content="Español"/>
+                <ComboBoxItem Content="Français"/>
+                <ComboBoxItem Content="Português (Brasil)"/>
+                <ComboBoxItem Content="Русский"/>
+                <ComboBoxItem Content="Deutsch"/>
+                <ComboBoxItem Content="Қазақша"/>
+            </ComboBox>
+        </Grid>
+    </Border>
+    <TextBlock Text="Appearance" Style="{StaticResource Section}"/>
+    <Border Style="{StaticResource SettingCard}">
+        <Grid ColumnSpacing="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="22"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <FontIcon Glyph="&#xE790;" FontSize="20"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="App theme" TextWrapping="Wrap"/>
+                <TextBlock Text="Choose how RSE looks." Style="{StaticResource SettingDetail}"/>
+            </StackPanel>
+            <ComboBox x:Name="Theme" AutomationProperties.Name="App theme" MinWidth="154" Grid.Column="2" VerticalAlignment="Center">
+                <ComboBoxItem Content="System default"/>
+                <ComboBoxItem Content="Light"/>
+                <ComboBoxItem Content="Dark"/>
+            </ComboBox>
+        </Grid>
+    </Border>
+    <Border Style="{StaticResource SettingCard}">
+        <Grid ColumnSpacing="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="22"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <FontIcon Glyph="&#xE8A7;" FontSize="20"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="Startup window" TextWrapping="Wrap"/>
+                <TextBlock Text="Applies the next time you open RSE." Style="{StaticResource SettingDetail}"/>
+            </StackPanel>
+            <ComboBox x:Name="WindowMode" AutomationProperties.Name="Startup window" MinWidth="154" Grid.Column="2" VerticalAlignment="Center">
+                <ComboBoxItem Content="Standard"/>
+                <ComboBoxItem Content="Compact"/>
+                <ComboBoxItem Content="Maximized"/>
+            </ComboBox>
+        </Grid>
+    </Border>
+    <Border Style="{StaticResource SettingCard}">
+        <Grid ColumnSpacing="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="22"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <FontIcon Glyph="&#xEB9F;" FontSize="20"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="Game artwork" TextWrapping="Wrap"/>
+                <TextBlock Text="Show a cover next to the game title." Style="{StaticResource SettingDetail}"/>
+            </StackPanel>
+            <ToggleSwitch x:Name="Covers" OnContent="On" OffContent="Off" Grid.Column="2" VerticalAlignment="Center" AutomationProperties.Name="Game artwork"/>
+        </Grid>
+    </Border>
+    <TextBlock Text="Performance and captures" Style="{StaticResource Section}"/>
+    <Border Style="{StaticResource SettingCard}">
+        <Grid ColumnSpacing="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="22"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <FontIcon Glyph="&#xE9D9;" FontSize="20"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="Statistics refresh" TextWrapping="Wrap"/>
+                <TextBlock Text="Changes how often RSE updates its readings. Game speed stays the same." Style="{StaticResource SettingDetail}"/>
+            </StackPanel>
+            <ComboBox x:Name="RefreshRate" AutomationProperties.Name="Statistics refresh" MinWidth="154" Grid.Column="2" VerticalAlignment="Center">
+                <ComboBoxItem Content="Normal · 750 ms"/>
+                <ComboBoxItem Content="Fast · 250 ms"/>
+                <ComboBoxItem Content="Slow · 2 s"/>
+            </ComboBox>
+        </Grid>
+    </Border>
+    <Border Style="{StaticResource SettingCard}">
+        <Grid ColumnSpacing="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="22"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <FontIcon Glyph="&#xE8B1;" FontSize="20"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="Comparison view" TextWrapping="Wrap"/>
+                <TextBlock Text="Choose the initial view when opening a capture." Style="{StaticResource SettingDetail}"/>
+            </StackPanel>
+            <ComboBox x:Name="ComparisonMode" AutomationProperties.Name="Comparison view" MinWidth="154" Grid.Column="2" VerticalAlignment="Center">
+                <ComboBoxItem Content="Split view"/>
+                <ComboBoxItem Content="Original"/>
+                <ComboBoxItem Content="Enhanced"/>
+            </ComboBox>
+        </Grid>
+    </Border>
+    <TextBlock Text="Profile backups" Style="{StaticResource Section}"/>
+    <Border Style="{StaticResource SettingCard}">
+        <StackPanel Spacing="10">
+            <Grid ColumnSpacing="14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <FontIcon Glyph="&#xE74E;" FontSize="20"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Settings and game profiles" TextWrapping="Wrap"/>
+                    <TextBlock Text="Keeps 10 previous versions. Manual backups stay until you remove them. Games, saves and screenshots are excluded." Style="{StaticResource SettingDetail}"/>
+                </StackPanel>
+                <Button x:Name="BackupNow" Grid.Column="2" Content="Back up now" VerticalAlignment="Center"/>
+            </Grid>
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <ComboBox x:Name="BackupList" HorizontalAlignment="Stretch" PlaceholderText="No backups yet" AutomationProperties.Name="Profile backup"/>
+                <Button x:Name="RestoreBackup" Grid.Column="1" Content="Restore" IsEnabled="False">
+                    <Button.Flyout>
+                        <Flyout x:Name="RestorePrompt">
+                            <StackPanel Spacing="12" MaxWidth="300">
+                                <TextBlock Text="Restore these profiles?" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                                <TextBlock Text="This replaces the entire library and launcher settings. Your previous file will be kept. Game files stay untouched." TextWrapping="Wrap"/>
+                                <Button x:Name="ConfirmRestore" Content="Restore profiles" Style="{StaticResource AccentButtonStyle}"/>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </Grid>
+            <TextBlock x:Name="BackupStatus" Style="{StaticResource SettingDetail}" AutomationProperties.LiveSetting="Polite" IsTextSelectionEnabled="True"/>
+        </StackPanel>
+    </Border>
+    <TextBlock Text="Game files and storage" Style="{StaticResource Section}"/>
+    <Border Style="{StaticResource SettingCard}">
+        <StackPanel Spacing="8">
+            <TextBlock Text="Game file history"/>
+            <TextBlock Text="Undo the latest changes made by RSE before launch. Files edited later are protected." Style="{StaticResource SettingDetail}"/>
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <ComboBox x:Name="ChangeList" HorizontalAlignment="Stretch" PlaceholderText="No game changes yet" AutomationProperties.Name="Game file history"/>
+                <Button x:Name="UndoGame" Grid.Column="1" Content="Undo changes" IsEnabled="False">
+                    <Button.Flyout>
+                        <Flyout>
+                            <StackPanel Spacing="12" MaxWidth="310">
+                                <TextBlock Text="Undo this launch configuration?" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/>
+                                <TextBlock Text="Close the game first. This restores previous files and removes files created by RSE for this launch. Your game profile stays unchanged." TextWrapping="Wrap"/>
+                                <Button x:Name="ConfirmUndo" Content="Undo changes" Style="{StaticResource AccentButtonStyle}"/>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </Grid>
+            <TextBlock x:Name="ChangeStatus" Style="{StaticResource SettingDetail}" AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
+    </Border>
+    <Border Style="{StaticResource SettingCard}">
+        <StackPanel Spacing="10">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel Spacing="2">
+                    <TextBlock Text="Gallery cache"/>
+                    <TextBlock Text="Keep recent comparison pairs in memory." Style="{StaticResource SettingDetail}"/>
+                </StackPanel>
+                <ComboBox Grid.Column="1" x:Name="PreviewCache" AutomationProperties.Name="Gallery cache" MinWidth="132">
+                    <ComboBoxItem Content="Off"/>
+                    <ComboBoxItem Content="2 pairs"/>
+                    <ComboBoxItem Content="6 pairs"/>
+                </ComboBox>
+            </Grid>
+            <TextBlock Text="Clear cached previews and incomplete temporary files older than 24 hours. Saved captures, games and backups stay intact." Style="{StaticResource SettingDetail}"/>
+            <Button x:Name="ClearTemporary" Content="Clear temporary data"/>
+            <TextBlock x:Name="CleanupStatus" Style="{StaticResource SettingDetail}" AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
+    </Border>
+    <TextBlock Text="Model tools" Style="{StaticResource Section}"/>
+    <Border Style="{StaticResource SettingCard}">
+        <StackPanel Spacing="8">
+            <TextBlock Text="Smooth skeletal geometry" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+            <TextBlock Text="Create a separate model for a local mod. Supports GoldSrc MDL v10, X-Ray OGF v4 and selected W3D and KFS files. Keep the matching SKD next to the original KFS. Games are not changed automatically." Style="{StaticResource SettingDetail}"/>
+            <Button x:Name="SmoothFile" Content="Choose model…"/>
+        </StackPanel>
+    </Border>
+    <TextBlock Text="App information" Style="{StaticResource Section}"/>
+    <Border Style="{StaticResource SettingCard}">
+        <Grid ColumnSpacing="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="22"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <FontIcon Glyph="&#xE8B7;" FontSize="20"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="Data folder" TextWrapping="Wrap"/>
+                <TextBlock x:Name="DataPath" IsTextSelectionEnabled="True" Style="{StaticResource SettingDetail}"/>
+            </StackPanel>
+            <Button x:Name="OpenData" Grid.Column="2" Content="Open folder" VerticalAlignment="Center"/>
+        </Grid>
+    </Border>
+    <Border Style="{StaticResource SettingCard}">
+        <Grid ColumnSpacing="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="22"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <FontIcon Glyph="&#xE946;" FontSize="20"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="About RSE" TextWrapping="Wrap"/>
+                <TextBlock Text="Version 1.0.0 · Windows x64" Style="{StaticResource SettingDetail}"/>
+            </StackPanel>
+            <Button x:Name="About" Grid.Column="2" Content="About" VerticalAlignment="Center"/>
+        </Grid>
+    </Border>
+    <TextBlock x:Name="SettingsError" TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCriticalBrush}" AutomationProperties.LiveSetting="Polite"/>
+</StackPanel>

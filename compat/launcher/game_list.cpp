@@ -1,0 +1,166 @@
+/**
+ * Виртуализированный список игр WinUI. Хранит в ItemsSource индексы профилей,
+ * заполняет только видимые контейнеры и освобождает обложки при прокрутке.
+ * Смена фильтра не меняет открытый профиль и не запускает игру.
+ */
+#define NOMINMAX
+#include <windows.h>
+#undef GetCurrentTime
+#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Microsoft.UI.Xaml.Automation.h>
+#include <winrt/Microsoft.UI.Xaml.Controls.h>
+#include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
+#include <winrt/Microsoft.UI.Xaml.Media.h>
+#include <winrt/Microsoft.UI.Xaml.Media.Imaging.h>
+#include <algorithm>
+#include <cmath>
+#include "dashboard.hpp"
+#include "localization.hpp"
+
+using namespace winrt;
+using namespace Microsoft::UI::Xaml;
+using namespace Controls;
+
+namespace {
+UIElement gameIcon(const Game& game,const std::filesystem::path& path) {
+    if(path.empty()) {
+        FontIcon icon;
+        icon.FontSize(16);
+        icon.Glyph(game.shooter()?L"\uE7C1":L"\uE7FC");
+        return icon;
+    }
+    Image image;
+    image.Width(20);
+    image.Height(20);
+    image.Stretch(Media::Stretch::UniformToFill);
+    Media::Imaging::BitmapImage bitmap;
+    bitmap.DecodePixelWidth(72);
+    bitmap.UriSource(Windows::Foundation::Uri(L"file:///"+path.generic_wstring()));
+    image.Source(bitmap);
+    return image;
+}
+}
+
+void Dashboard::setupGameList() {
+    setupPaneResize();
+    auto nav=root.FindName(L"Nav").as<NavigationView>();
+    auto list=root.FindName(L"GameList").as<ListView>();
+    // PaneCustomContent измеряется с неограниченной высотой. Ограничиваем
+    // список высотой окна за вычетом заголовка и нижних команд навигации.
+    auto resize=[this](auto&&,auto&&) {
+        auto menu=root.FindName(L"Nav").as<NavigationView>();
+        auto pane=root.FindName(L"GamePane").as<Grid>();
+        if(!pane.IsLoaded() || menu.ActualHeight()<=0) return;
+        auto top=pane.TransformToVisual(menu).TransformPoint({0,0}).Y;
+        auto buttons=root.FindName(L"SteamLibrary").as<Button>().Parent().as<StackPanel>();
+        const double footer=buttons.ActualHeight()+root.FindName(L"Preferences").as<NavigationViewItem>().ActualHeight()
+            +root.FindName(L"Welcome").as<NavigationViewItem>().ActualHeight();
+        const double available=std::max(0.,menu.ActualHeight()-top-footer-24.);
+        if(std::abs(pane.Height()-available)>0.5) pane.Height(available);
+    };
+    nav.SizeChanged(resize);
+    root.FindName(L"GamePane").as<Grid>().Loaded(resize);
+    for(auto name:{L"Welcome",L"Preferences",L"SteamLibrary"})
+        root.FindName(name).as<FrameworkElement>().SizeChanged(resize);
+    list.ContainerContentChanging([this](auto&&,ContainerContentChangingEventArgs const& args) {
+        auto row=args.ItemContainer();
+        auto view=row.ContentTemplateRoot().try_as<Grid>();
+        if(!view) return;
+        auto icon=view.FindName(L"GameIcon").as<ContentControl>();
+        icon.Content(nullptr);
+        if(args.InRecycleQueue()) return;
+        auto index=unbox_value<unsigned>(args.Item());
+        if(index>=library.games.size()) return;
+        const auto& game=library.games[index];
+        view.FindName(L"GameName").as<TextBlock>().Text(game.name);
+        Automation::AutomationProperties::SetName(row,game.name);
+        ToolTipService::SetToolTip(row,box_value(hstring(game.name)));
+        icon.Content(gameIcon(game,library.showCovers?library.artwork(index):std::filesystem::path{}));
+        args.Handled(true);
+    });
+    list.SelectionChanged([this](auto&& sender,auto&&) {
+        auto item=sender.template as<ListView>().SelectedItem();
+        if(!item) return;
+        auto index=unbox_value<unsigned>(item);
+        if(index!=selected || root.FindName(L"Nav").as<NavigationView>().SelectedItem()) openGame(index);
+    });
+    list.ItemClick([this](auto&&,auto&&) {
+        auto menu=root.FindName(L"Nav").as<NavigationView>();
+        if(menu.DisplayMode()!=NavigationViewDisplayMode::Expanded) menu.IsPaneOpen(false);
+    });
+}
+
+void Dashboard::filterGames(bool queryOnly) {
+    // Half Life и stalker должны находить также Half-Life и S.T.A.L.K.E.R.
+    auto compact=[](std::wstring value) {
+        std::erase_if(value,[](wchar_t ch){return wcschr(L" \t.-_:",ch)!=nullptr;});
+        return value;
+    };
+    const auto raw=root.FindName(L"GameSearch").as<TextBox>().Text();
+    const auto query=compact(raw.c_str());
+    auto list=root.FindName(L"GameList").as<ListView>();
+    std::vector<unsigned> entries;
+    entries.reserve(library.games.size());
+    int current=-1;
+    auto matches=[&](const wchar_t* text) {
+        return FindStringOrdinal(FIND_FROMSTART,compact(text).c_str(),-1,query.c_str(),-1,TRUE)>=0;
+    };
+    for(unsigned i=0;i<library.games.size();++i) {
+        const auto& game=library.games[i];
+        if(!game.available) continue;
+        if(!query.empty() && !matches(game.name.c_str()) && !matches(game.executable.filename().c_str())) continue;
+        if(i==selected) current=int(entries.size());
+        entries.push_back(i);
+    }
+    // Сохраняем источник и пул контейнеров между нажатиями клавиш.
+    auto source=list.ItemsSource();
+    using Item=Windows::Foundation::IInspectable;
+    using Items=Windows::Foundation::Collections::IVector<Item>;
+    if(queryOnly && source) {
+        // Уточнение строки не всегда меняет выдачу. Сохраняем контейнеры,
+        // прокрутку и фокус. Изменения самих профилей всегда обновляют строки.
+        auto currentItems=source.as<Items>();
+        if(currentItems.Size()==entries.size()) {
+            unsigned pos=0;
+            while(pos<entries.size() && unbox_value<unsigned>(currentItems.GetAt(pos))==entries[pos]) ++pos;
+            if(pos==entries.size()) return;
+        }
+    }
+    std::vector<Item> values;
+    values.reserve(entries.size());
+    for(auto index:entries) values.push_back(box_value(index));
+    if(source) source.as<Items>().ReplaceAll(values);
+    else list.ItemsSource(single_threaded_observable_vector<Item>(std::move(values)));
+    if(!root.FindName(L"Nav").as<NavigationView>().SelectedItem()) list.SelectedIndex(current);
+    const auto count=list.Items().Size();
+    root.FindName(L"GamesHeading").as<TextBlock>().Text(count?
+        std::wstring(rse::i18n::label(L"Games"))+L" · "+std::to_wstring(count):query.empty()?rse::i18n::label(L"No games yet"):rse::i18n::label(L"No matches · Esc to clear"));
+}
+
+void Dashboard::openGame(unsigned index) {
+    if(index>=library.games.size() || !library.games[index].available) return;
+    auto nav=root.FindName(L"Nav").as<NavigationView>();
+    auto list=root.FindName(L"GameList").as<ListView>();
+    nav.SelectedItem(nullptr);
+    root.FindName(L"Profile").as<StackPanel>().Visibility(Visibility::Visible);
+    select(index);
+    const auto key=library.games[index].selectionKey();
+    if(key!=library.lastGame && library.profileNotice.empty()) {
+        const auto previous=library.lastGame;
+        library.lastGame=key;
+        try { library.save(); }
+        catch(const hresult_error& error) {
+            library.lastGame=previous;
+            profileMessage(error.message().c_str(),true);
+        }
+    }
+    auto items=list.Items();
+    for(unsigned i=0;i<items.Size();++i) {
+        if(unbox_value<unsigned>(items.GetAt(i))!=index) continue;
+        list.SelectedIndex(int(i));
+        list.ScrollIntoView(items.GetAt(i));
+        break;
+    }
+    root.FindName(L"Scroller").as<ScrollViewer>().ChangeView(nullptr,0.,nullptr,true);
+}
+

@@ -1,0 +1,13 @@
+/output/
+/build/
+/user-data/
+/third_party/
+__pycache__/
+*.obj
+*.pdb
+*.exe
+*.dll
+*.zip
+*.sav
+.env
+.vs/

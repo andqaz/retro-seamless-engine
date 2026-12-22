@@ -1,0 +1,161 @@
+/**
+ * Пространственный свет WGL. Восстанавливает мировую точку по глубине,
+ * интерполирует энергию видимых ламп и сохраняет цвет вспышек движка.
+ */
+R"RSE(
+uniform sampler3D roomLight;
+uniform int supportCount;
+uniform vec4 supports[88];
+// Два самых ярких видимых источника образуют отдельные полутени.
+// Закрытый красный источник уменьшает красную составляющую освещения.
+// Высота точки позволяет продолжить тень с пола на прилегающую стену.
+vec3 groundContact(vec3 p,vec3 normal,out vec3 direct,float wallGain,float floorGain){
+    direct=vec3(0);
+    float best=0.0;
+    vec3 occlusion=vec3(0.0);
+    for(int i=0;i<supportCount;i++){
+        vec4 feet=supports[11*i];
+        float h=p.z-supports[11*i+1].x;
+        float height=clamp(supports[11*i+2].a,3.0,124.0);
+        if(h< -3.0 || h>height)continue;
+        vec2 a=p.xy-feet.xy,b=p.xy-feet.zw;
+        vec2 center=(a+b)*.5;
+        float r2=dot(center,center);
+        if(r2>(height+26.0)*(height+26.0))continue;
+        // Оцениваем принадлежность поверхности текущей позе по расстоянию
+        // до оси сечения. Плавный край ограничивает засветку соседних стен.
+        float affinity=0.0;
+        if(h>1.0 && r2<1600.0){
+            float slice=clamp(4.0*h/height-.5,0.0,3.0);
+            int index=11*i+7+int(slice);
+            vec4 band=mix(supports[index],supports[min(index+1,11*i+10)],fract(slice));
+            vec2 offset=center-band.xy;
+            float radius=max(3.0,band.w);
+            affinity=(1.0-smoothstep(.9,2.7,dot(offset,offset)/(radius*radius)))*smoothstep(1.0,6.0,h);
+        }
+        vec3 modelLight=vec3(0);
+        float floorWeight=1.0-smoothstep(.4,4.0,abs(h));
+        float footDistance=min(dot(a,a),dot(b,b));
+        float contact=exp2(-footDistance*.054)+.35*exp2(-footDistance*.011);
+        vec3 shade=vec3(.35*contact*floorWeight);
+        float wall=(1.0-floorWeight)*smoothstep(85.0,245.0,r2)*(1.0-smoothstep(.54*height,height,h));
+        for(int j=0;j<2;j++){
+            vec4 ray=supports[11*i+1+2*j];
+            vec3 color=supports[11*i+2+2*j].rgb;
+            if(affinity>best){
+                vec3 toLamp=normalize(vec3(-ray.yz,1.0));
+                float incident=dot(normal,toLamp);
+                modelLight+=color*ray.w*(.52*incident+.12);
+            }
+            // Центр плеч может быть смещён относительно стоп. Особенно
+            // заметно на сидящей фигуре, у которой колени вынесены вперёд.
+            vec4 upper=supports[11*i+9];
+            vec2 reach=ray.yz*max(0.0,.8*height-h)+upper.xy*floorWeight;
+            float t=clamp(dot(center,reach)/(1.0+dot(reach,reach)),0.0,1.0);
+            vec2 q=center-reach*t;
+            float body=exp2(-dot(q,q)/(62.0+96.0*t));
+            shade+=body*ray.w*(.32*floorWeight+.28*wall)*mix(vec3(1),color,.72);
+        }
+        if(affinity>best){
+            direct=modelLight*affinity;
+            best=affinity;
+        }
+        // Протяжённый отражатель даёт расширяющуюся полутень.
+        // Две раздельные опоры у пола сходятся к проекции плеч.
+        vec4 bounce=supports[11*i+5];
+        if(floorWeight>0.0 && bounce.w>0.0){
+            vec2 start=vec2(0);
+            float soft=0.0;
+            for(int k=0;k<4;k++){
+                vec4 band=supports[11*i+7+k];
+                vec2 endPoint=band.xy+bounce.yz*band.z;
+                vec2 segment=endPoint-start;
+                float t=clamp(dot(center-start,segment)/(.01+dot(segment,segment)),0.0,1.0);
+                vec2 offset=center-start-t*segment;
+                vec2 stance=(b-a)*.5*(1.0-smoothstep(.1,1.9,float(k)+t));
+                vec2 u=offset-stance,v=offset+stance;
+                float blur=2.8+.13*band.z;
+                float width=blur*blur+band.w*band.w*(k==0?.14:.85);
+                soft=max(soft,exp2(-min(dot(u,u),dot(v,v))/width));
+                start=endPoint;
+            }
+            shade+=.49*bounce.w*floorWeight*soft*mix(vec3(1),supports[11*i+6].rgb,.6);
+        }
+        occlusion=max(occlusion,min(shade,vec3(.62))*mix(wallGain,floorGain,floorWeight));
+    }
+    return occlusion;
+}
+uniform vec4 roomOrigin,roomScale;
+// Оцениваем доступность рассеянного света по объёму BSP.
+// На плоской поверхности свободна одна полусфера, у стыка двух
+// поверхностей перекрыты сразу два направления. Положение камеры
+// и содержимое соседних пикселей не участвуют в расчёте.
+float roomContact(vec3 coord,float freeSpace,vec3 energy,out mat3 gradients){
+    vec3 r=roomScale.xyz*27.0;
+    vec3 x=vec3(r.x,0,0),y=vec3(0,r.y,0),z=vec3(0,0,r.z);
+    vec4 xp=texture3D(roomLight,coord+x),xm=texture3D(roomLight,coord-x);
+    vec4 yp=texture3D(roomLight,coord+y),ym=texture3D(roomLight,coord-y);
+    vec4 zp=texture3D(roomLight,coord+z),zm=texture3D(roomLight,coord-z);
+    gradients=mat3(roomGradient(xp,xm,energy),roomGradient(yp,ym,energy),roomGradient(zp,zm,energy));
+    vec3 a=vec3(xp.a,yp.a,zp.a),b=vec3(xm.a,ym.a,zm.a);
+    vec3 closure=clamp((freeSpace-min(a,b))/max(freeSpace,.18),0.0,1.0);
+    float strongest=max(closure.x,max(closure.y,closure.z));
+    float corner=closure.x+closure.y+closure.z-strongest;
+    vec3 openSide=max(a,b);
+    float cavity=1.0-max(openSide.x,max(openSide.y,openSide.z));
+    vec3 gap=1.0-openSide;
+    float partial=max(max(min(gap.x,gap.y),min(gap.y,gap.z)),min(gap.z,gap.x));
+    // На наклонной плоскости открытая сторона остаётся свободной.
+    return smoothstep(.12,1.1,corner+.36*cavity)*smoothstep(.02,.31,partial);
+}
+vec3 applyRoomLight(vec2 uv,float z,vec3 raw,vec3 rgb,float power){
+    if(roomScale.w<=0.0 || z>=.99999 || z<.0001)return rgb;
+    vec4 eye=gl_ProjectionMatrixInverse*vec4(uv*2.0-1.0,z*2.0-1.0,1.0);
+    vec3 pos=(gl_ModelViewMatrixInverse*eye).xyz/max(eye.w,.000001);
+    vec3 coord=(pos-roomOrigin.xyz)*roomScale.xyz;
+    if(any(lessThan(coord,vec3(0))) || any(greaterThan(coord,vec3(1))))return rgb;
+    vec4 field=texture3D(roomLight,coord);
+    vec3 energy=field.rgb/max(.06,field.a);
+    float level=luma(raw);
+    float shade=smoothstep(.19,.78,luma(energy));
+    vec3 tint=energy-vec3(luma(energy));
+    float weight=min(1.0,power*2.78)*smoothstep(.02,.32,field.a);
+    // Подсвеченные экраны и сигнальные огни сохраняют собственную яркость.
+    weight*=1.0-smoothstep(.63,.98,max(raw.r,max(raw.g,raw.b)));
+    vec3 correction=vec3(mix(-.35,.42,shade))+.86*tint;
+    vec3 bounce=energy*(1.0-level)*.078;
+    // Цветные изменения света уже содержатся в игровом кадре. Не гасим
+    // красный сигнал или вспышку в зоне, затенённой статичной картой.
+    float peak=max(raw.r,max(raw.g,raw.b));
+    float chroma=peak-min(raw.r,min(raw.g,raw.b));
+    float emission=smoothstep(.14,.52,chroma)*smoothstep(.24,.72,peak);
+    weight*=1.0-.88*emission;
+    // Мягкий переход между прямым и рассеянным светом. Вдали от
+    // светильников сохраняем чёрную точку, не высветляя тёмные стены.
+    float pool=smoothstep(.51,.81,luma(energy));
+    float mid=4.0*level*(1.0-level);
+    vec3 delta=rgb*correction+bounce*smoothstep(.025,.20,level)
+                          +mid*(.41*pool-.042)*energy;
+    // Положительный вклад ограничен свободным диапазоном каждого канала.
+    // Так надписи и фактура ткани сохраняются при пересечении пучков.
+    vec3 headroom=max(vec3(.005),1.0-rgb);
+    vec3 gain=max(vec3(0),delta);
+    vec3 lit=rgb+weight*(min(vec3(0),delta)+gain*headroom/(headroom+1.23*gain));
+    lit*=1.0-.12*weight*(1.0-shade)*smoothstep(.07,.26,level);
+    mat3 gradients;
+    float recess=roomContact(coord,field.a,energy,gradients);
+    vec3 normal=vec3(0);
+    if(eye.w>0.0 && abs(gl_ProjectionMatrix[2][3]+1.0)<.001){
+        normal=roomNormal(uv,z,eye);
+        lit+=weight*directionalResponse(normal,gradients,raw,lit,energy);
+    }
+    lit*=1.0-weight*recess*mix(.36,.17,shade);
+    vec3 direct;
+    // Для яркого пола используем высоту опоры. Экранная нормаль
+    // ненадёжна у самой подошвы, где соседний пиксель попадает на обувь.
+    vec3 shadow=groundContact(pos,normal,direct,weight,min(1.0,power*2.78));
+    float influence=weight*smoothstep(.015,.22,luma(energy))*smoothstep(.025,.16,level);
+    lit+=influence*lit*(min(direct,vec3(0))+max(direct,vec3(0))*(1.0-lit));
+    return lit*(1.0-shadow);
+}
+)RSE"

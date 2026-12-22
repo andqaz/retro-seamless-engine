@@ -1,0 +1,14 @@
+<!-- Генерирует локальную регистрацию классов WinRT из MSIX штатной задачей SDK.
+     Встраивается в RSE.exe компоновщиком переносимой сборки. -->
+<Project DefaultTargets="PortableManifest" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <IntermediateOutputPath>..\..\build\portable-obj\</IntermediateOutputPath>
+    <SdkBase>$(USERPROFILE)\.nuget\packages\microsoft.windowsappsdk.base\1.8.251216001</SdkBase>
+  </PropertyGroup>
+  <Import Project="$(SdkBase)\build\Microsoft.WindowsAppSDK.SelfContained.targets"/>
+  <Target Name="PortableManifest">
+    <GenerateAppManifestFromAppx RedirectDlls="false" MsixContentDir="$(ContentDir)"
+        InAppxManifest="$(ContentDir)\AppxManifest.xml" OutAppManifest="$(ContentDir)\runtime.manifest"/>
+  </Target>
+</Project>

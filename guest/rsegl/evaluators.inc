@@ -1,0 +1,17 @@
+/* Скалярные операции сеток, имён и обратной связи OpenGL 1.1.
+ * Типы и расположение аргументов общие для клиента и диспетчера VMM. */
+RGL(EvalCoord1f,(GLfloat x),(x))
+RGL(EvalCoord2f,(GLfloat x, GLfloat y),(x,y))
+RGL(EvalMesh1,(GLenum mode, GLint a, GLint b),(mode,a,b))
+RGL(EvalMesh2,(GLenum mode, GLint a, GLint b, GLint c, GLint d),(mode,a,b,c,d))
+RGL(EvalPoint1,(GLint i),(i))
+RGL(EvalPoint2,(GLint i,GLint j),(i,j))
+RGL(MapGrid1f,(GLint n,GLfloat a,GLfloat b),(n,a,b))
+RGL(MapGrid2f,(GLint n,GLfloat a,GLfloat b,GLint m,GLfloat c,GLfloat d),(n,a,b,m,c,d))
+RGL(InitNames,(),())
+RGL(PushName,(GLuint id),(id))
+RGL(PopName,(),())
+RGL(LoadName,(GLuint id),(id))
+RGL(PassThrough,(GLfloat token),(token))
+RGL(CopyTexImage1D,(GLenum t,GLint l,GLenum fmt,GLint x,GLint y,GLsizei w,GLint b),(t,l,fmt,x,y,w,b))
+RGL(CopyTexSubImage1D,(GLenum t,GLint l,GLint dx,GLint x,GLint y,GLsizei w),(t,l,dx,x,y,w))

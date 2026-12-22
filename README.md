@@ -1,0 +1,46 @@
+# Retro Seamless Engine
+
+**RSE 1.0.0 · Windows 11 x64 · Free for personal use**
+
+[Interactive Half-Life comparison](https://andqaz.github.io/retro-seamless-engine/) · [Technical wiki](https://github.com/andqaz/retro-seamless-engine/wiki) · [License](LICENSE)
+
+Use a game you already own. RSE keeps a per-game profile for rendering, display modes, controls, camera and frame pacing. The WinUI 3 launcher selects a route based on the executable and the features the renderer exposes. A local EXE does not automatically gain every engine-specific feature.
+
+## Half-Life in the same room
+
+| Valve · RSE off | RSE Studio OpenGL |
+|:--|:--|
+| ![Security desk before](docs/images/desk-before.png) | ![Security desk after](docs/images/desk-after.png) |
+| ![Scientist before](docs/images/scientist-before.png) | ![Scientist after](docs/images/scientist-after.png) |
+| ![Control room before](docs/images/hall-before.png) | ![Control room after](docs/images/hall-after.png) |
+
+Look at the guard’s uniform, the scientist’s cheek, then the shadows below the two walking characters. The comparison uses **classic models in both runs**, no HD pack, 1280 × 720. The control uses Valve rendering with `r_shadows 0` and RSE disabled. The second run uses Studio OpenGL. Animation can advance between captures. The brighter exposure is part of the combined result. [All five pairs and original PNGs](docs/guide/Half-Life.md).
+
+## Quick start
+
+1. Use a personal installation of Windows 11 x64. [Build from source](docs/guide/Building.md) or extract a complete official package to a writable directory. Keep the runtime files together.
+2. Open **RSE.exe → Library**. Select an installed Steam game, choose **Add a local game** (Ctrl+O), or import an RSE profile. Games and Steam credentials are never part of the distribution.
+3. Start with **Original**, then try **Balanced**. Inspect the active effects below the banner. Change one setting at a time between launches.
+4. Set the screen mode and frame cap. Check the control bindings before starting. Keep a backup of saves before preparing a working copy.
+5. For a controlled comparison use the same save, camera and resolution. A captured input frame may already contain engine lighting. See [measurement notes](docs/guide/Half-Life.md).
+
+## How it works
+
+| System | What changes | Implementation |
+|---|---|---|
+| Compatibility | Selects native launch, working copy or a supported rendering module | [Launch paths](compat/launcher/run.cpp) |
+| World lighting | BSP visibility, emissive surfaces, switchable light groups | [Room field](compat/goldsrc/room_field.hpp) |
+| Character shadows | Uses animated Studio poses and world-space light directions | [Actor projection](compat/goldsrc/actor_shadow.hpp) |
+| Surface reconstruction | Reuses eligible GPU textures and evaluates learned filters | [Material processing](compat/enhance/material_gl.cpp) |
+| Frame processing | Spatial detail, temporal history, exposure and contour controls | [D3D11 passes](compat/enhance/neural_pass.hpp) |
+| Geometry | Optional pre-launch mesh processing constrained by file format | [Tessellation](compat/launcher/model_tessellation.cpp) |
+| Controls | Native bindings, focused RTS camera keys, SDL3 gamepads | [Controls](compat/launcher/controls.cpp) |
+| Frame pacing | QPC deadlines and frame-interval tracing | [Clock](compat/frame_clock.hpp) |
+| Widescreen | Game-specific camera overrides, separate from resolution | [SAGE](compat/launcher/sage_camera.hpp) |
+| Profiles | Versioned settings, recovery and portable artwork | [Storage](compat/launcher/profile_store.cpp) |
+
+[Read the complete guide](docs/guide/Home.md) for renderer limits, camera and input setup, diagnostics, networking and rollback. Some paths are experimental. Use modified copies offline. RSE does not supply games, engine ports or a way around ownership checks.
+
+## Terms
+
+Source available for study under the [RSE Source Available License 1.1](LICENSE). Personal use is free. Commercial use, independent releases and resale require permission. This is a source-available project. Third-party components retain their own terms. Half-Life and the gameplay imagery belong to Valve. RSE is an independent project by Andrey Komarov.

@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- Public comparison viewer. All media comes from the RSE capture archive. -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RSE — Retro Seamless Engine</title>
+<meta name="description" content="See Half-Life with and without RSE, then set up classic games on Windows 11 with modern controls and frame pacing.">
+<link rel="icon" href="images/rse.png"><link rel="stylesheet" href="site.css">
+<header><a class="brand" href="./"><img width="38" height="38" src="images/rse.png" alt="">RSE</a><nav><a href="#systems">Technology</a><a href="https://github.com/andqaz/retro-seamless-engine/wiki">Wiki</a><a href="https://github.com/andqaz/retro-seamless-engine">GitHub ↗</a></nav></header>
+<main><section class="intro"><div><small>WINDOWS 11 &nbsp; / &nbsp; x64 &nbsp; / &nbsp; V1.0.0</small><h1>Retro Seamless<br>Engine<span>.</span></h1></div>
+<div><p>Bring your own classic PC games. Tune the lighting, set the camera for a wide display and play with the controls you use today.</p><a class="cta" href="https://github.com/andqaz/retro-seamless-engine#quick-start">Get started ↗</a></div></section>
+<section aria-label="Half-Life before and after"><div class="label"><strong>Half-Life</strong><small>GOLDSRC &nbsp; / &nbsp; STUDIO OPENGL</small></div>
+<div id="viewer"><img id="after" src="images/desk-after.png" alt="RSE lighting at the security desk"><img id="before" src="images/desk-before.png" alt="Original lighting at the security desk">
+<b>Original</b><b>RSE</b><i></i><input type="range" min="0" max="100" value="50" aria-label="Original frame percentage"></div>
+<div class="tabs"></div><p id="note" aria-live="polite"></p>
+<details><summary>Capture settings and full-size images</summary><p>Two engine runs per scene, 1280 × 720, classic models. The left side uses Valve rendering with r_shadows 0 and RSE disabled. The right side uses RSE Studio OpenGL. Poses may differ slightly. These archived captures show the combined rendering path. They do not isolate a single filter or measure performance.</p><a id="left" href="images/desk-before.png">Original PNG ↗</a> &nbsp; <a id="right" href="images/desk-after.png">RSE PNG ↗</a></details></section>
+<section id="systems"><small>INSIDE THE ENGINE</small><h2>One profile per game.</h2><div class="grid">
+<article><small>01 / LIGHT</small><h3>Light follows the room</h3><p>In Half-Life, RSE reads the level’s spatial data and current character poses. Turn around a scientist and the shadow stays anchored to the floor.</p></article>
+<article><small>02 / SURFACES</small><h3>Texture reconstruction</h3><p>Compatible OpenGL textures can be processed on the GPU and reused. A separate screen filter works on the finished image when the engine exposes less information.</p></article>
+<article><small>03 / INPUT</small><h3>Familiar controls</h3><p>Use engine-specific keyboard bindings or map an SDL gamepad. For supported strategy games, toggle WASD camera scrolling with F8.</p></article>
+<article><small>04 / TIMING</small><h3>Steady frame delivery</h3><p>Choose a frame cap and inspect frame intervals. RSE schedules presentation separately from the game’s simulation clock.</p></article>
+<article><small>05 / CAMERA</small><h3>A wider view</h3><p>Resolution and camera height are different settings. The Generals adapter prepares an override in a working copy so buildings stay in view on wide screens.</p></article>
+<article><small>06 / PROFILES</small><h3>Take your setup with you</h3><p>Export settings and artwork in a .rseprofile archive. Select your own installed game on the receiving PC. No game files travel with it.</p></article></div></section>
+<footer>© 2026 Andrey Komarov · Free for personal use · <a href="https://github.com/andqaz/retro-seamless-engine/blob/main/LICENSE">License</a><p>Features vary by game and renderer. Half-Life and its imagery belong to Valve. This independent project is not affiliated with Valve.</p></footer></main><script src="viewer.js"></script></html>

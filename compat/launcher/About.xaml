@@ -1,0 +1,24 @@
+<!-- Сведения о RSE и ссылки на официальные ресурсы проекта. -->
+<ContentDialog xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="About" CloseButtonText="Close">
+    <StackPanel MinWidth="308" Spacing="4" HorizontalAlignment="Center">
+        <Image x:Name="Logo" Width="88" Height="88" AutomationProperties.Name="RSE" Margin="0,0,0,8"/>
+        <TextBlock Text="RSE" Style="{StaticResource TitleTextBlockStyle}" HorizontalAlignment="Center"/>
+        <TextBlock Text="Retro Seamless Engine" HorizontalAlignment="Center"/>
+        <TextBlock Text="Classic games on Windows 11" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        <TextBlock Text="Version 1.0.0 · x64" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,8">
+            <HyperlinkButton Content="Website" NavigateUri="https://andqaz.github.io/retro-seamless-engine/"/>
+            <TextBlock Text="·" VerticalAlignment="Center"/>
+            <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/andqaz/retro-seamless-engine"/>
+        </StackPanel>
+        <TextBlock Text="© 2026 Andrey Komarov" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Center"/>
+        <TextBlock Text="Free for personal use. Source code available for study." TextWrapping="Wrap"
+                   MaxWidth="330" TextAlignment="Center" HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}"/>
+        <Expander Header="RSE Source Available License 1.1" MaxWidth="354" HorizontalAlignment="Stretch">
+            <ScrollViewer MaxHeight="168" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
+                <TextBlock x:Name="LicenseText" TextWrapping="Wrap" IsTextSelectionEnabled="True" MaxWidth="294" Style="{StaticResource CaptionTextBlockStyle}"/>
+            </ScrollViewer>
+        </Expander>
+    </StackPanel>
+</ContentDialog>
