@@ -256,7 +256,7 @@
             <FontIcon Glyph="&#xE946;" FontSize="20"/>
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                 <TextBlock Text="About RSE" TextWrapping="Wrap"/>
-                <TextBlock Text="Version 1.0.1 · Windows x64" Style="{StaticResource SettingDetail}"/>
+                <TextBlock Text="Version 1.0.2 · Windows x64" Style="{StaticResource SettingDetail}"/>
             </StackPanel>
             <Button x:Name="About" Grid.Column="2" Content="About" VerticalAlignment="Center"/>
         </Grid>

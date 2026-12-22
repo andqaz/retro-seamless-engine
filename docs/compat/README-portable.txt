@@ -1,4 +1,4 @@
-RSE Compatibility Layer 1.0.1
+RSE Compatibility Layer 1.0.2
 Windows 11 x64
 Copyright (c) 2026 Andrey Komarov
 RSE Source Available License 1.1 — see LICENSE.txt before use.

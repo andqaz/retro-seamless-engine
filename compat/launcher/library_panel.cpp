@@ -51,7 +51,7 @@ void Dashboard::profileMessage(const std::wstring& text,bool error) {
     bar.Message(text);
     const auto& game=library.games[selected];
     auto button=root.FindName(L"RepairPath").as<Button>();
-    button.Visibility(error && game.external()?Visibility::Visible:Visibility::Collapsed);
+    button.Visibility(error && game.external() && !library.installed(selected)?Visibility::Visible:Visibility::Collapsed);
     button.Content(box_value(game.steamId?rse::i18n::label(L"Rescan Steam"):rse::i18n::label(L"Locate game")));
     bar.IsOpen(!text.empty());
 }

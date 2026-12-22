@@ -126,8 +126,8 @@ void GameLibrary::run(unsigned index,bool showcase) {
         rse::geometry::writeStudioProfile(job,g);
         try {
             rse::assets::apply(job.source,g.officialModels);
-        } catch(const fs::filesystem_error&) {
-            throw hresult_invalid_argument(rse::i18n::label(L"Check access to the RSE models folder."));
+        } catch(const fs::filesystem_error& e) {
+            throw hresult_invalid_argument(hstring(std::wstring(rse::i18n::label(L"Check access to the RSE models folder."))+L" "+e.path1().wstring()+L" ("+std::to_wstring(e.code().value())+L")"));
         }
     }
     if(job.sourceEngine) {
