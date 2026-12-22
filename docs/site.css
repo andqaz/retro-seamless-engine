@@ -14,7 +14,8 @@ a:hover,small,summary,details a,h1 span{color:var(--amber)}
 button,select{font:inherit;cursor:pointer;color:inherit}
 button,select,.cta,article{transition:background-color .2s,border-color .2s,transform .2s}
 :focus-visible{outline:2px solid #ffb270;outline-offset:3px}
-svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+svg{width:20px;height:20px;fill:none}
+.icon svg,.divider svg,.flow svg{stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
 .icon,select{height:40px;background:#202133;border:1px solid #42435a;border-radius:6px}
 .icon{width:40px;justify-content:center}
 .icon:hover,select:hover{border-color:var(--amber);background:#2b2a3e}
