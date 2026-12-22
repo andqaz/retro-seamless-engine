@@ -5,9 +5,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RSE — Retro Seamless Engine</title>
-<meta name="description" content="Compare Half-Life with RSE and optional Valve HD models. Play classic PC games on Windows 11 with modern controls, lighting and frame pacing.">
+<meta name="description" content="Run RSE neural texture models in your browser and compare Half-Life with optional Valve HD models. Play classic PC games on Windows 11 with modern controls, lighting and frame pacing.">
 <link rel="icon" href="images/rse.png">
 <link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="neural.css">
+<script type="module" src="model-lab.js"></script>
 <script defer src="landscape.js"></script>
 <script defer src="catalog.js"></script>
 <script defer src="viewer.js"></script>
@@ -15,7 +17,7 @@
 <body>
 <header><div class="bar">
 <a class="brand" href="./"><img width="36" height="36" src="images/rse.png" alt="">RSE</a>
-<nav><a href="#systems">Technology</a><a href="https://github.com/andqaz/retro-seamless-engine/wiki">Wiki</a><a href="https://github.com/andqaz/retro-seamless-engine">GitHub ↗</a>
+<nav><a href="#neural" class="models-nav">Neural models</a><a href="#systems">Technology</a><a href="https://github.com/andqaz/retro-seamless-engine/wiki">Wiki</a><a href="https://github.com/andqaz/retro-seamless-engine">GitHub ↗</a>
 <button id="motion" class="icon" aria-label="Pause background" title="Pause background">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6v12M16 6v12"/><path d="M7 5l11 7-11 7z"/></svg>
 </button></nav>
@@ -26,11 +28,11 @@
 <div class="wrap">
 <small>WINDOWS 11 &nbsp; / &nbsp; x64 &nbsp; / &nbsp; V1.0.0</small>
 <h1>Retro Seamless<br><span>Engine</span></h1>
-<p>Play your classics on a modern PC. Tune lighting, widescreen cameras, controls and frame pacing for each game.</p>
-<a class="cta" href="https://github.com/andqaz/retro-seamless-engine#quick-start"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1h2v2h3v2h3v2h3v2h-3v2H8v2H5v2H3z"/></svg>Get started</a>
+<p>Rediscover the games you remember. Neural texture reconstruction, room-aware lighting and modern controls, tuned for each classic.</p>
+<a class="cta" href="https://github.com/andqaz/retro-seamless-engine#quick-start"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1h2v2h3v2h3v2h3v2h-3v2H8v2H5v2H3z"/></svg>Get started</a><a class="explore" href="#neural">Run the model ↓</a>
 </div></section>
 <div class="wrap">
-<section class="lab" aria-label="Gameplay comparison">
+<section class="lab" id="comparison" aria-label="Gameplay comparison">
 <div class="toolbar">
 <label>Game<select id="game"></select></label>
 <label>Scene<select id="scene"></select></label>
@@ -52,9 +54,63 @@
 <p id="method"></p>
 <a id="left" href="images/desk-before.png">Original PNG ↗</a> &nbsp; <a id="right" href="images/desk-hd.png">Enhanced PNG ↗</a></details>
 </section>
-<section id="systems"><small>INSIDE THE ENGINE</small><h2>One profile per game.</h2><div class="grid">
-<article><small>01 / LIGHT</small><h3>Light follows the room</h3><p>In Half-Life, RSE reads the level’s spatial data and current character poses. Turn around a scientist and the shadow stays anchored to the floor.</p></article>
-<article><small>02 / SURFACES</small><h3>Texture reconstruction</h3><p>Compatible OpenGL textures can be processed on the GPU and reused. A separate screen filter works on the finished image when the engine exposes less information.</p></article>
+<section id="neural" aria-labelledby="neural-title">
+<small>RSE NEURAL RENDERING &nbsp; / &nbsp; OPENGL</small>
+<h2 id="neural-title">One texel in.<br><span>Four predictions out.</span></h2>
+<p class="lead">A seam on a uniform. A slot in a metal vent. Both can disappear when a small texture fills the screen. RSE looks at the surrounding detail to decide how the surface should look up close.</p>
+<div class="specs">
+<div><strong>2×</strong>texture width and height</div>
+<div><strong>3</strong>trained texture networks</div>
+<div><strong>5 × 5</strong>neighborhood per texel</div>
+<div><strong>Local</strong>inference on your GPU</div>
+</div>
+<div class="inspector">
+<div class="sample">
+<small>LIVE MODEL LAB &nbsp; / &nbsp; HALF-LIFE</small>
+<h3>Pick a detail. Run the network.</h3>
+<p>Select a detail in the scene. Switch networks to see how each one reads the same pixels.</p>
+<div id="pick" tabindex="0" role="group" aria-label="Sample point. Use arrow keys to move by one pixel, Shift and arrow keys for ten.">
+<img src="images/desk-before.png" alt="Original Half-Life security desk for sampling" width="1280" height="720">
+<span aria-hidden="true"></span>
+</div>
+<div class="targets"><button data-x="1105" data-y="219">Helmet</button><button data-x="1031" data-y="425">Vest</button><button data-x="338" data-y="276">Vent</button></div>
+</div>
+<div class="inference">
+<label>Texture network<select id="network">
+<option value="world_wide">World Wide · Environment</option>
+<option value="world_weights">World · Environment</option>
+<option value="character_weights">Character · Model textures</option>
+</select></label>
+<p id="network-copy"></p>
+<div class="flow">
+<div><small>5 × 5 INPUT</small><canvas id="patch" width="5" height="5" aria-label="Magnified source pixels"></canvas></div>
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h19m-7-7 7 7-7 7"/></svg>
+<div><small>2 × 2 OUTPUT</small><div id="prediction" aria-label="Predicted changes in brightness"></div></div>
+</div>
+<output id="model-status" aria-live="polite">Loading model…</output>
+<p class="hint">Orange adds light. Blue subtracts it. Values show changes on a 0–255 brightness scale before the final material shader.</p>
+</div></div>
+<details><summary>How the demo compares with the game</summary>
+<p>The browser runs the two hidden layers and output layer with the actual RSE weights, using a screenshot as a test input. In a game, the OpenGL shader reads eligible source textures before lighting. It also applies material-specific limits, blends with cubic interpolation and builds mipmaps. The numbers above show the network stage only. They do not measure image quality or frame rate.</p>
+<a href="https://github.com/andqaz/retro-seamless-engine/tree/main/compat/textures">Explore the weights ↗</a> &nbsp; <a href="https://github.com/andqaz/retro-seamless-engine/blob/main/compat/enhance/material_network.inc">Read the GPU shader ↗</a></details>
+</section>
+<section class="features" aria-label="Rendering technologies">
+<div><small>RSE SURFACE &nbsp; / &nbsp; OPENGL</small>
+<h2>Rebuild once.<br><span>Reuse every draw.</span></h2>
+<p>RSE prepares supported textures in graphics memory. Every time you pass the same door, the engine can reuse the result until the game replaces the texture. Character atlases get their own network and a directional filter for hair and fabric.</p>
+<a href="?game=half-life&amp;scene=scientist&amp;view=after#comparison">Compare with classic models →</a></div>
+<figure><img src="images/scientist-after.png" alt="Scientist in the corridor with RSE and the original character mesh" loading="lazy" width="1280" height="720"><figcaption>Half-Life · Studio OpenGL · Classic models · Combined effects</figcaption></figure>
+<div><small>RSE DETAIL &nbsp; / &nbsp; DIRECT3D 11</small>
+<h2>Five material cues.<br><span>One frame.</span></h2>
+<p>When RSE can only see the finished image, its frame models estimate how skin, hair, cloth, leaves and metal respond to light. Spatial mode works from one frame. Temporal mode also draws on the previous frame. Choose spatial mode if movement leaves a trail.</p>
+<a href="https://github.com/andqaz/retro-seamless-engine/blob/main/compat/enhance/neural_analysis.inc">Explore frame analysis ↗</a></div>
+<div class="pipeline"><small>FRAME ANALYSIS &nbsp; / &nbsp; D3D11</small>
+<ol><li>Read the current frame</li><li>Sample nearby and distant pixels</li><li>Estimate material response and light</li><li>Resolve detail at display resolution</li></ol>
+<p>This separate window filter is available on supported configurations. The gallery above shows the GoldSrc renderer.</p></div>
+</section>
+<section id="systems"><small>BEYOND THE PIXELS</small><h2>One profile per game.</h2><div class="grid">
+<article><small>01 / LUMEN</small><h3>Light follows the room</h3><p>In Half-Life, RSE reads the level’s spatial data and current character poses. Turn around a scientist and the shadow stays anchored to the floor.</p></article>
+<article><small>02 / PENUMBRA</small><h3>Shadows follow the pose</h3><p>Half-Life exposes the skeleton behind each animation. RSE projects the current pose onto nearby surfaces, so a seated guard casts a different shadow from a standing scientist.</p></article>
 <article><small>03 / INPUT</small><h3>Familiar controls</h3><p>Use engine-specific keyboard bindings or map an SDL gamepad. For supported strategy games, toggle WASD camera scrolling with F8.</p></article>
 <article><small>04 / TIMING</small><h3>Steady frame delivery</h3><p>Choose a frame cap and inspect frame intervals. RSE schedules presentation separately from the game’s simulation clock.</p></article>
 <article><small>05 / CAMERA</small><h3>A wider view</h3><p>Resolution and camera height are different settings. The Generals adapter prepares an override in a working copy so buildings stay in view on wide screens.</p></article>
