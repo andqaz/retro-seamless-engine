@@ -18,6 +18,10 @@ struct Archive {
 };
 /// Читает ограниченный по размеру PNG или JPEG и проверяет декодирование WIC.
 mesh::Bytes image(const std::filesystem::path& path);
+/// Сохраняет проверенный значок Steam в локальном кэше по AppID. При ошибке бросает исключение.
+void storeIcon(const std::filesystem::path& root,unsigned id,mesh::Bytes& bytes);
+/// Путь к значку для списка игр. Не проверяет наличие файла.
+std::filesystem::path iconPath(const std::filesystem::path& root,unsigned id);
 /// Пишет проверенное изображение в локальное хранилище под уникальным именем.
 std::wstring install(const std::filesystem::path& root,mesh::Bytes& bytes);
 }

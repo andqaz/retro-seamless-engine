@@ -79,18 +79,68 @@ std::wstring description(unsigned id,const std::wstring& code) {
     return text;
 }
 
-Pictures download(unsigned id,bool cover,bool banner) {
-    const auto path=L"/store_item_assets/steam/apps/"+std::to_wstring(id)+L"/";
-    auto fetch=[&](const wchar_t* name) {
-        auto bytes=get(L"shared.akamai.steamstatic.com",path+name,12<<20);
-        if(bytes.size()<3 || bytes[0]!=255 || bytes[1]!=216)bytes.clear();
-        return bytes;
-    };
+namespace {
+bool isHash(std::wstring_view text) {
+    return text.size()==40 && text.find_first_not_of(L"0123456789abcdefABCDEF")==text.npos;
+}
+
+// Из ответа Steam берём только хеши и фиксированные имена, никогда произвольный URL.
+winrt::Windows::Data::Json::JsonObject catalog(const std::wstring& id) {
+    using namespace winrt;
+    using namespace Windows::Data::Json;
+    const auto request=LR"({"ids":[{"appid":)"+id+
+        LR"(}],"context":{"language":"english","country_code":"US"},"data_request":{"include_assets":true}})";
+    auto term=Windows::Foundation::Uri::EscapeComponent(request);
+    auto data=get(L"api.steampowered.com",L"/IStoreBrowseService/GetItems/v1/?input_json="+std::wstring(term),1<<20);
+    if(data.empty())return {};
+    auto response=JsonObject::Parse(to_hstring(std::string(data.begin(),data.end()))).GetNamedObject(L"response");
+    auto items=response.GetNamedArray(L"store_items");
+    if(items.Size()!=1)return {};
+    auto item=items.GetObjectAt(0);
+    if(item.GetNamedNumber(L"appid",0)!=std::stoul(id))return {};
+    return item.GetNamedObject(L"assets");
+}
+
+mesh::Bytes jpeg(const wchar_t* host,const std::wstring& path) {
+    try {
+        auto bytes=get(host,path,12<<20);
+        if(bytes.size()>3 && bytes[0]==255 && bytes[1]==216)return bytes;
+    } catch(const winrt::hresult_error&) {
+        OutputDebugStringW(L"Steam artwork request failed.\n");
+    }
+    return {};
+}
+}
+
+Pictures download(unsigned id,bool cover,bool banner,bool icon) {
+    using namespace winrt;
     Pictures result;
-    if(cover)result.cover=fetch(L"library_600x900.jpg");
+    if(!id || !(cover || banner || icon))return result;
+    const auto key=std::to_wstring(id);
+    const auto path=L"/store_item_assets/steam/apps/"+key+L"/";
+    Windows::Data::Json::JsonObject assets;
+    try {assets=catalog(key);}
+    catch(const hresult_error&) {OutputDebugStringW(L"Steam artwork catalog unavailable. Trying legacy paths.\n");}
+    auto fetch=[&](const wchar_t* field,const wchar_t* file) {
+        const std::wstring name(assets.GetNamedString(field,L""));
+        constexpr auto host=L"shared.akamai.steamstatic.com";
+        if(name.size()>41 && isHash(name.substr(0,40)) && name[40]==L'/' && name.substr(41)==file) {
+            auto bytes=jpeg(host,path+name);
+            if(!bytes.empty())return bytes;
+        }
+        return jpeg(host,path+file);
+    };
+    if(cover) {
+        result.cover=fetch(L"library_capsule",L"library_600x900.jpg");
+        if(result.cover.empty())result.cover=fetch(L"header",L"header.jpg");
+    }
     if(banner) {
-        result.banner=fetch(L"library_hero.jpg");
-        if(result.banner.empty())result.banner=fetch(L"header.jpg");
+        result.banner=fetch(L"library_hero",L"library_hero.jpg");
+        if(result.banner.empty())result.banner=fetch(L"header",L"header.jpg");
+    }
+    if(icon) {
+        const std::wstring hash(assets.GetNamedString(L"community_icon",L""));
+        if(isHash(hash))result.icon=jpeg(L"cdn.akamai.steamstatic.com",L"/steamcommunity/public/images/apps/"+key+L"/"+hash+L".jpg");
     }
     return result;
 }

@@ -80,6 +80,16 @@ Bytes image(const fs::path& path) {
     return bytes;
 }
 
+fs::path iconPath(const fs::path& root,unsigned id) {
+    return root/(L"steam-"+std::to_wstring(id)+L"-icon.jpg");
+}
+
+void storeIcon(const fs::path& root,unsigned id,Bytes& bytes) {
+    check(id && std::wstring_view(validate(bytes))==L".jpg");
+    fs::create_directories(root);
+    publish(iconPath(root,id),bytes);
+}
+
 std::wstring install(const fs::path& root,Bytes& bytes) {
     auto name=uniqueName()+validate(bytes);
     fs::create_directories(root);

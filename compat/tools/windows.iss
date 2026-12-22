@@ -6,12 +6,12 @@
 [Setup]
 AppId={{6C85DC70-299A-43B5-92E1-17F261D6543D}
 AppName=Retro Seamless Engine
-AppVersion=1.0.2
+AppVersion=1.0.3
 AppPublisher=Andrey Komarov
 AppPublisherURL=https://andqaz.github.io/retro-seamless-engine/
 AppSupportURL=https://github.com/andqaz/retro-seamless-engine/issues
 AppUpdatesURL=https://github.com/andqaz/retro-seamless-engine/releases
-VersionInfoVersion=1.0.2.0
+VersionInfoVersion=1.0.3.0
 VersionInfoProductName=Retro Seamless Engine
 VersionInfoDescription=RSE Setup
 DefaultDirName={localappdata}\Programs\Retro Seamless Engine
@@ -31,7 +31,7 @@ SolidCompression=yes
 RestartApplications=no
 Uninstallable=not PortableUpdate
 CreateUninstallRegKey=not PortableUpdate
-OutputBaseFilename=RSE-1.0.2-Setup-x64
+OutputBaseFilename=RSE-1.0.3-Setup-x64
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

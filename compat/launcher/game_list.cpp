@@ -7,6 +7,9 @@
 #include <windows.h>
 #undef GetCurrentTime
 #include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Storage.h>
+#include <winrt/Windows.Storage.FileProperties.h>
+#include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Microsoft.UI.Xaml.Automation.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
@@ -15,6 +18,7 @@
 #include <algorithm>
 #include <cmath>
 #include "dashboard.hpp"
+#include "profile_archive.hpp"
 #include "localization.hpp"
 
 using namespace winrt;
@@ -22,12 +26,38 @@ using namespace Microsoft::UI::Xaml;
 using namespace Controls;
 
 namespace {
+// Миниатюру предоставляет оболочка Windows. Не запускаем EXE и не удерживаем
+// контейнер списка, который может быть переиспользован во время чтения.
+fire_and_forget executableIcon(weak_ref<Image> target,std::wstring file) {
+    using namespace Windows::Storage;
+    using namespace Windows::Storage::FileProperties;
+    try {
+        auto source=co_await StorageFile::GetFileFromPathAsync(file);
+        auto stream=co_await source.GetThumbnailAsync(ThumbnailMode::SingleItem,48);
+        if(!stream)co_return;
+        Media::Imaging::BitmapImage bitmap;
+        co_await bitmap.SetSourceAsync(stream);
+        if(auto image=target.get())image.Source(bitmap);
+    } catch(...) {
+        OutputDebugStringW(L"Local executable icon unavailable. Using default game icon.\n");
+    }
+}
+
 UIElement gameIcon(const Game& game,const std::filesystem::path& path) {
     if(path.empty()) {
         FontIcon icon;
         icon.FontSize(16);
         icon.Glyph(game.shooter()?L"\uE7C1":L"\uE7FC");
-        return icon;
+        if(game.steamId || !game.external())return icon;
+        Grid view;
+        Image image;
+        image.Width(20);
+        image.Height(20);
+        image.ImageOpened([icon](auto&&,auto&&){icon.Visibility(Visibility::Collapsed);});
+        view.Children().Append(icon);
+        view.Children().Append(image);
+        executableIcon(make_weak(image),game.executable.wstring());
+        return view;
     }
     Image image;
     image.Width(20);
@@ -75,7 +105,13 @@ void Dashboard::setupGameList() {
         view.FindName(L"GameName").as<TextBlock>().Text(game.name);
         Automation::AutomationProperties::SetName(row,game.name);
         ToolTipService::SetToolTip(row,box_value(hstring(game.name)));
-        icon.Content(gameIcon(game,library.showCovers?library.artwork(index):std::filesystem::path{}));
+        std::filesystem::path image;
+        if(library.showCovers) {
+            if(game.steamId)image=rse::profiles::iconPath(library.base/L"user-data/compat/artwork",game.steamId);
+            std::error_code ec;
+            if(image.empty() || !std::filesystem::is_regular_file(image,ec))image=library.artwork(index);
+        }
+        icon.Content(gameIcon(game,image));
         args.Handled(true);
     });
     list.SelectionChanged([this](auto&& sender,auto&&) {

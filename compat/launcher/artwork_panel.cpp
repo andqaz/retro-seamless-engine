@@ -14,7 +14,7 @@
 #include <winrt/Windows.Foundation.Collections.h>
 #include "dashboard.hpp"
 #include "profile_archive.hpp"
-#include "steam_art.hpp"
+#include "steam_import.hpp"
 #include "localization.hpp"
 #pragma comment(lib,"shlwapi.lib")
 #pragma comment(lib,"shcore.lib")
@@ -32,7 +32,7 @@ struct SearchState {
     Pictures pictures;
     std::future<std::vector<Match>> lookup;
     std::future<Pictures> download;
-    bool automatic{},searched{};
+    bool searched{};
 };
 
 template<class F> auto background(F work) {
@@ -62,6 +62,17 @@ void preview(Image image,const rse::mesh::Bytes& data) {
 }
 
 void Dashboard::setupArtworkSearch() {
+    auto imports=std::make_shared<SteamImport>();
+    timer.Tick([this,imports](auto&&,auto&&){
+        try {
+            auto id=imports->poll(library,selected);
+            if(!id)return;
+            filterGames();
+            if(selected<library.games.size() && library.games[selected].steamId==id)showArtwork();
+        } catch(...) {
+            OutputDebugStringW(L"Steam artwork import failed. Will retry later.\n");
+        }
+    });
     auto state=std::make_shared<SearchState>();
     auto query=root.FindName(L"ArtQuery").as<TextBox>();
     auto list=root.FindName(L"ArtResults").as<ComboBox>();
@@ -80,7 +91,6 @@ void Dashboard::setupArtworkSearch() {
         std::wstring title(query.Text());
         if(title.find_first_not_of(L" \t")==std::wstring::npos)return;
         state->searched=true;
-        state->automatic=false;
         state->download={};
         hide();
         list.Items().Clear();
@@ -93,7 +103,6 @@ void Dashboard::setupArtworkSearch() {
         auto i=size_t(list.SelectedIndex());
         if(i>=state->rows.size())return;
         hide();
-        state->automatic=false;
         status.Text(label(L"Searching Steam…"));
         state->download=background([id=state->rows[i].id]{return download(id);});
     });
@@ -104,9 +113,9 @@ void Dashboard::setupArtworkSearch() {
         try {
             auto dir=library.base/L"user-data/compat/artwork";
             auto& pair=state->pictures;
-            if(!pair.cover.empty() && (!state->automatic || library.artwork(selected).empty()))
+            if(!pair.cover.empty())
                 game.coverFile=rse::profiles::install(dir,pair.cover);
-            if(!pair.banner.empty() && (!state->automatic || library.artwork(selected,true).empty()))
+            if(!pair.banner.empty())
                 game.bannerFile=rse::profiles::install(dir,pair.banner);
             library.save();
         } catch(...) {
@@ -134,12 +143,6 @@ void Dashboard::setupArtworkSearch() {
                 list.Visibility(Visibility::Collapsed);
                 query.Text(game.name);
                 status.Text(label(L"Select a title to preview its artwork."));
-                auto cover=library.artwork(selected).empty(),banner=library.artwork(selected,true).empty();
-                if(game.steamId && library.showCovers && (cover || banner)) {
-                    state->automatic=true;
-                    status.Text(label(L"Searching Steam…"));
-                    state->download=background([id=game.steamId,cover,banner]{return download(id,cover,banner);});
-                }
             }
             if(!game.steamId && group.IsExpanded() && !state->searched && library.showCovers &&
                (game.coverFile.empty() || game.bannerFile.empty()))search();
@@ -154,7 +157,6 @@ void Dashboard::setupArtworkSearch() {
             auto& pair=state->pictures;
             pair=state->download.get();
             if(pair.cover.empty() && pair.banner.empty()){status.Text(label(L"No matching artwork."));return;}
-            if(state->automatic){save();return;}
             preview(root.FindName(L"ArtPoster").as<Image>(),pair.cover);
             preview(root.FindName(L"ArtHero").as<Image>(),pair.banner);
             panel.Visibility(Visibility::Visible);

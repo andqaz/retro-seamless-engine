@@ -62,17 +62,46 @@ Entry parse(const fs::path& file) {
 }
 }
 
-fs::path artwork(unsigned appId,bool banner) {
-    auto root=client();
-    if(root.empty() || !appId) return {};
-    const auto cache=root/L"appcache/librarycache";
-    auto id=std::to_wstring(appId);
-    std::error_code ec;
-    for(auto name:{banner?L"library_hero.jpg":L"library_600x900.jpg",L"header.jpg"}) {
-        for(auto file:{cache/id/name,cache/(id+L"_"+name)})
-            if(fs::is_regular_file(file,ec))return file.lexically_normal();
+CachedArt cachedArt(unsigned appId,fs::path cache) {
+    CachedArt result;
+    if(!appId)return result;
+    if(cache.empty()) {
+        const auto root=client();
+        if(root.empty())return result;
+        cache=root/L"appcache/librarycache";
     }
-    return {};
+    const auto id=std::to_wstring(appId);
+    std::error_code ec;
+    auto consider=[&](fs::path& target,const fs::path& path) {
+        if(!fs::is_regular_file(path,ec))return;
+        const auto time=fs::last_write_time(path,ec);
+        if(!ec && (target.empty() || time>fs::last_write_time(target,ec)))target=path;
+    };
+    auto inspect=[&](const fs::path& dir,const std::wstring& prefix) {
+        consider(result.cover,dir/(prefix+L"library_600x900.jpg"));
+        consider(result.hero,dir/(prefix+L"library_hero.jpg"));
+        consider(result.header,dir/(prefix+L"header.jpg"));
+        consider(result.header,dir/(prefix+L"library_header.jpg"));
+    };
+    inspect(cache,id+L"_");
+    inspect(cache/id,L"");
+    // Новые приложения хранят каждую картинку в своей папке с хешем.
+    for(fs::directory_iterator it(cache/id,ec),end;it!=end;it.increment(ec)) {
+        const auto& path=it->path();
+        const auto stem=path.stem().wstring();
+        if(stem.size()!=40 || stem.find_first_not_of(L"0123456789abcdefABCDEF")!=std::wstring::npos)continue;
+        const auto flags=GetFileAttributesW(path.c_str());
+        if(flags==INVALID_FILE_ATTRIBUTES || (flags&FILE_ATTRIBUTE_REPARSE_POINT))continue;
+        if(flags&FILE_ATTRIBUTE_DIRECTORY)inspect(path,L"");
+        else if(path.extension()==L".jpg")consider(result.icon,path);
+    }
+    return result;
+}
+
+fs::path artwork(unsigned appId,bool banner) {
+    const auto art=cachedArt(appId);
+    const auto& file=banner?art.hero:art.cover;
+    return file.empty()?art.header:file;
 }
 
 std::vector<Entry> installed(fs::path root) {

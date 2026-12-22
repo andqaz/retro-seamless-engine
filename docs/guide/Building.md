@@ -1,4 +1,4 @@
-# Building RSE 1.0.2
+# Building RSE 1.0.3
 
 Use Windows 11 x64, MSVC with both x86 and x64 C++ tools, Windows SDK including cppwinrt, makepri and rc, PowerShell and Python 3.11 or newer. Use a short writable path. No games are required to compile.
 

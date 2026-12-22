@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / "build"
 RUNTIME = "1.8.260921001"
 SDL = "3.4.12"
-OUTPUT = ROOT / "output" / "windows" / "RSE-1.0.2-win-x64.zip"
+OUTPUT = ROOT / "output" / "windows" / "RSE-1.0.3-win-x64.zip"
 MODULES = ("d3d8.dll", "d3drm.dll", "rse7.dll", "rsegl.dll", "rseStudio.dll", "ddraw.dll")
 RESOURCES = (
     "Dashboard.xaml",

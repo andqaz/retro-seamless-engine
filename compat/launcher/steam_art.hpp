@@ -10,11 +10,11 @@ namespace rse::art {
 /// Запись магазина без локальных путей и сведений об аккаунте.
 struct Match { unsigned id; std::wstring title; };
 /// Одно или два доступных изображения выбранной игры.
-struct Pictures { mesh::Bytes cover,banner; };
+struct Pictures { mesh::Bytes cover,banner,icon; };
 /// Возвращает до 12 совпадений. Ошибки сети передаются вызывающему коду.
 std::vector<Match> search(const std::wstring& title);
 /// Получает краткое описание приложения. Вызывать вне потока интерфейса.
 std::wstring description(unsigned id,const std::wstring& code);
 /// Загружает запрошенные размеры с CDN Steam. Недоступная картинка остаётся пустой.
-Pictures download(unsigned id,bool cover=true,bool banner=true);
+Pictures download(unsigned id,bool cover=true,bool banner=true,bool icon=false);
 }

@@ -12,6 +12,8 @@ Users on 1.0.0 must update manually once. Close RSE and run Setup again, or extr
 
 ## Library
 
+With game artwork enabled, RSE imports Steam covers, banners and icons in the background. It looks in the Steam cache first. For missing images, it requests artwork using the numeric AppID. Existing library entries are included. The files stay in `user-data/compat/artwork` for offline display. Some publishers supply only a horizontal image. Local games without a cover can use the Windows executable icon.
+
 - **Steam** — select an installed title. RSE uses Steam to launch the registered game. Steam must be able to run it on its own.
 - **Local** — press Ctrl+O and choose the game executable. Avoid selecting a shared folder or a setup utility. An adapter may need to prepare a copy of that directory.
 - **Profile** — import a .rseprofile file and point it to your installation when prompted. Inspect the overwrite confirmation. No executable is supplied in a profile.

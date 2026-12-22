@@ -15,6 +15,10 @@ struct Entry {
     std::wstring title;
     std::filesystem::path folder;
 };
+/// Пути к локальным ресурсам Steam. Отсутствующие позиции остаются пустыми.
+struct CachedArt { std::filesystem::path cover,hero,icon,header; };
+/// Находит изображения старого и нового форматов кэша для заданного AppID.
+CachedArt cachedArt(unsigned appId,std::filesystem::path cache={});
 /// Находит уже загруженный клиентом баннер, не обращаясь к сети.
 std::filesystem::path artwork(unsigned appId,bool banner=false);
 /// Возвращает завершённые установки. Явный путь нужен для проверки на тестовых данных.

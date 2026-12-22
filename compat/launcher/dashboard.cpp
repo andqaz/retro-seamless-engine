@@ -459,6 +459,7 @@ void Dashboard::showArtwork() {
     get<Border>(root,L"Artwork").Visibility(path.empty()?Visibility::Collapsed:Visibility::Visible);
     auto cover=get<Image>(root,L"Cover");
     cover.Source(nullptr);
+    cover.Stretch(Media::Stretch::Uniform);
     if(!path.empty()) {
         Media::Imaging::BitmapImage bitmap;
         bitmap.DecodePixelWidth(396);
