@@ -32,9 +32,17 @@ fire_and_forget executableIcon(weak_ref<Image> target,std::wstring file) {
     using namespace Windows::Storage;
     using namespace Windows::Storage::FileProperties;
     try {
+        // Оболочка может обрабатывать оконные сообщения при первом обращении.
+        // Не вызываем её из ContainerContentChanging во время раскладки WinUI.
+        winrt::apartment_context ui;
+        co_await resume_background();
+        std::error_code ec;
+        if(!std::filesystem::is_regular_file(file,ec))co_return;
         auto source=co_await StorageFile::GetFileFromPathAsync(file);
         auto stream=co_await source.GetThumbnailAsync(ThumbnailMode::SingleItem,48);
         if(!stream)co_return;
+        co_await ui;
+        if(!target.get())co_return;
         Media::Imaging::BitmapImage bitmap;
         co_await bitmap.SetSourceAsync(stream);
         if(auto image=target.get())image.Source(bitmap);
@@ -199,4 +207,3 @@ void Dashboard::openGame(unsigned index) {
     }
     root.FindName(L"Scroller").as<ScrollViewer>().ChangeView(nullptr,0.,nullptr,true);
 }
-

@@ -48,7 +48,7 @@ inline void writeStudioProfile(const Job& job,const Game& g) {
 }
 
 /// Готовит только клиент освещения. В штатные каталоги игры ничего не записывает.
-inline void prepareStudio(const Job& job,const std::filesystem::path& modules) {
+inline void prepareStudio(const Job& job,const std::filesystem::path& modules,bool lumen2) {
     namespace fs=std::filesystem;
     if(!job.gold)return;
     // Без liblist.gam Steam не регистрирует ещё одну игру. Ресурсы берутся из valve.
@@ -60,7 +60,7 @@ inline void prepareStudio(const Job& job,const std::filesystem::path& modules) {
     fs::create_directory(job.dest/L"cl_dlls");
     const auto dir=job.dest/L"cl_dlls";
     const auto current=dir/L"client.dll",base=dir/L"rsebase.dll";
-    const auto source=job.source/L"valve/cl_dlls/client.dll",adapter=modules/L"rseStudio.dll";
+    const auto source=job.source/L"valve/cl_dlls/client.dll",adapter=modules/(lumen2?L"rseStudio.dll":L"rseStudioClassic.dll");
     if(fs::canonical(dir).parent_path()!=fs::canonical(job.dest) ||
        fs::canonical(job.dest).parent_path()!=fs::canonical(job.source) ||
        fs::equivalent(dir,source.parent_path()) || fs::is_symlink(current) || fs::is_symlink(base) ||

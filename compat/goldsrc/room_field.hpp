@@ -5,6 +5,9 @@
 #pragma once
 #include "light_switch.hpp"
 #include "wall_bounce.hpp"
+#ifndef RSE_CLASSIC_LIGHT
+#include "diffuse_transport.hpp"
+#endif
 #include <cstdint>
 
 namespace rse::studio::bsp {
@@ -33,6 +36,26 @@ struct RoomField {
     std::vector<Lamp> lights;
     std::vector<Split> nodes;
     std::vector<WallPatch> patches;
+#ifndef RSE_CLASSIC_LIGHT
+    struct Wall {Point low,high,mean;};
+    std::vector<Wall> walls;
+    std::vector<DiffuseFace> surfaces;
+    /// Сопоставляет пятно с ближайшей гранью в пределах погрешности трассировки.
+    Point wallColor(Point hit)const{
+        float nearest=64;
+        Point tint{1,1,1};
+        for(const auto& wall:walls){
+            auto lo=wall.low,hi=wall.high;
+            Point d=hit-Point{std::clamp(hit.x,lo.x,hi.x),std::clamp(hit.y,lo.y,hi.y),std::clamp(hit.z,lo.z,hi.z)};
+            if(dot(d,d)>=nearest)continue;
+            nearest=dot(d,d);
+            auto m=wall.mean;
+            tint=Point{.12f,.12f,.12f}+m*1.25f;
+            tint=tint*(1/std::max({1.f,tint.x,tint.y,tint.z}));
+        }
+        return tint;
+    }
+#endif
     Point origin{};
     int nx{},ny{},nz{};
     float cell=16;
@@ -77,7 +100,12 @@ struct RoomField {
         if(r2>=range)return 0;
         float cone=std::clamp(.25f+dot(lamp.axis,d)/std::sqrt(1+r2),0.f,1.f);
         if(dot(lamp.axis,lamp.axis)==0)cone=1;
+#ifdef RSE_CLASSIC_LIGHT
         float fade=1-r2/range;
+#else
+        // Плавное завершение пучка без резкой границы у радиуса отсечки.
+        float fade=1-r2*r2/(range*range);
+#endif
         // У плафона есть мягкий центральный пучок и широкий рассеянный край.
         // Длина пучка зависит от высоты источника над принимающей точкой.
         float axial=std::max(0.f,dot(lamp.axis,d));
@@ -90,7 +118,11 @@ struct RoomField {
         }
         // Переключаемый свет уже частично учитывает исходная карта движка.
         float share=lamp.style?.62f:1.f;
+#ifdef RSE_CLASSIC_LIGHT
         return lamp.power*.01f*cone*fade*fade*focus*share/(1+6*r2/range);
+#else
+        return lamp.power*.01f*cone*fade*fade*focus*share/(1+8*r2/range);
+#endif
     }
     /// Оценивает центр светового пятна на ближайшей стене от потолочной
     /// панели. Лучи в мировой системе не смещаются вместе с наблюдателем.
@@ -150,7 +182,11 @@ struct RoomField {
                 Point normal=lamp.p-hit;
                 normal.z=0;
                 float distance=std::sqrt(dot(normal,normal));
+#ifdef RSE_CLASSIC_LIGHT
                 if(distance>1)patches.push_back({hit,normal*(1/distance),index,std::clamp(distance*.68f,48.f,90.f)});
+#else
+                if(distance>1)patches.push_back({hit,normal*(1/distance),index,std::clamp(distance*.68f,48.f,90.f),wallColor(hit)});
+#endif
             }
             auto center=(lamp.p-origin)*(1/cell);
             int r=int(lamp.radius/cell)+1;
@@ -171,6 +207,7 @@ struct RoomField {
                     e+=std::min(lamp.power*.024f,2.3f)*strength*strength;
                 }
                 if(e<=.001f || !visible(lamp.p,p))e=0;
+#ifdef RSE_CLASSIC_LIGHT
                 // Вторичный путь не требует видимости самой лампы. Оба
                 // участка проверяются отдельно, включая край перегородки.
                 for(size_t j=firstPatch;j<patches.size();++j){
@@ -187,6 +224,29 @@ struct RoomField {
                 if(lamp.enabled)sum[i]=sum[i]+lamp.color*e;
             }
         }
+#else
+                Point light=lamp.color*e;
+                // Вторичный путь не требует видимости самой лампы. Оба
+                // участка проверяются отдельно, включая край перегородки.
+                for(size_t j=firstPatch;j<patches.size();++j){
+                    const auto& patch=patches[j];
+                    float indirect=patch.irradiance(p,lamp);
+                    if(indirect>.001f && visible(patch.center,p)){
+                        light=light+patch.reflected(lamp)*(indirect*2.35f);
+                        e+=indirect;
+                    }
+                }
+                if(e<=.001f)continue;
+                size_t i=(z*ny+y)*nx+x;
+                if(lamp.style){
+                    if(!dynamicBudget--){rgba.clear();energyGrid.clear();return;}
+                    groups[lamp.style-32].samples.push_back({unsigned(i),light});
+                }
+                if(lamp.enabled)sum[i]=sum[i]+light;
+            }
+        }
+        diffuseTransport(*this,dynamicBudget);
+#endif
         for(size_t i=0;i<sum.size();++i){
             Point p=origin+Point{float(i%nx)+.5f,float(i/nx%ny)+.5f,float(i/nx/ny)+.5f}*cell;
             if(!visible(p,p))continue;

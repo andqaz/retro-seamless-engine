@@ -1,10 +1,27 @@
 # Retro Seamless Engine
 
-**RSE 1.0.3 · Windows 11 x64 · Free for personal use**
+**RSE 1.0.4 · Windows 11 x64 · Free for personal use**
 
 [Interactive Half-Life comparison](https://andqaz.github.io/retro-seamless-engine/) · [Technical wiki](https://github.com/andqaz/retro-seamless-engine/wiki) · [License](LICENSE)
 
 Use a game you already own. RSE keeps a per-game profile for rendering, display modes, controls, camera and frame pacing. The WinUI 3 launcher selects a route based on the executable and the features the renderer exposes. A local EXE does not automatically gain every engine-specific feature.
+
+## New in 1.0.4 — RSE Lumen 2
+
+Look at the floor beside the desk and the walls near the monitors. Lumen 2 estimates the color and reach of each light, then carries some of that color into shadow via nearby surfaces.
+
+| RSE Lumen · 1.0.3 | RSE Lumen 2 · 1.0.4 |
+|:--|:--|
+| [![Security desk, RSE Lumen · 1.0.3](docs/images/light-desk-classic.png)](docs/images/light-desk-classic.png) | [![Security desk, RSE Lumen 2 · 1.0.4](docs/images/light-desk-new.png)](docs/images/light-desk-new.png) |
+| [![Control room, RSE Lumen · 1.0.3](docs/images/light-screens-classic.png)](docs/images/light-screens-classic.png) | [![Control room, RSE Lumen 2 · 1.0.4](docs/images/light-screens-new.png)](docs/images/light-screens-new.png) |
+
+Both versions use the same Maximum settings and optional Valve HD models. Separate in-game captures at 1920 × 1080. Characters may move between shots. [Open the lighting gallery](https://andqaz.github.io/retro-seamless-engine/#lighting).
+
+In Half-Life with Studio OpenGL, Maximum selects RSE Lumen 2. High keeps RSE Lumen. You can also switch lighting models in the graphics settings.
+
+A small neural classifier scores potential emitters from texture statistics. The renderer combines these estimates with level lights and BSP visibility, estimates surface reflectance and roughness, and propagates diffuse light in three passes. Directional bounce and short volumetric samples approximate scattered light. Material colors and light sources can be misidentified.
+
+This release also fixes a launcher startup crash while loading game icons. Local executable icons are now read off the UI thread.
 
 ## Half-Life in the same room
 
@@ -18,9 +35,9 @@ Look at the guard’s uniform, the scientist’s cheek, then the shadows below t
 
 ## Download for Windows 11 x64
 
-[Installer](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.3/RSE-1.0.3-Setup-x64.exe) · [Portable ZIP](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.3/RSE-1.0.3-win-x64.zip) · [SHA-256 checksums](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.3/SHA256SUMS.txt)
+[Installer](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.4/RSE-1.0.4-Setup-x64.exe) · [Portable ZIP](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.4/RSE-1.0.4-win-x64.zip) · [SHA-256 checksums](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.4/SHA256SUMS.txt)
 
-**Already using 1.0.0?** Install 1.0.3 once or extract the ZIP over your portable copy with RSE closed. Starting with 1.0.1, open **Settings → Updates** to check manually or turn off automatic updates. RSE checks GitHub at startup and every six hours, verifies the signed release manifest and installer, and installs the update on exit when no game is running. Portable copies stay portable.
+**Already using 1.0.0?** Install 1.0.4 once or extract the ZIP over your portable copy with RSE closed. Starting with 1.0.1, open **Settings → Updates** to check manually or turn off automatic updates. RSE checks GitHub at startup and every six hours, verifies the signed release manifest and installer, and installs the update on exit when no game is running. Portable copies stay portable.
 
 Both editions include the local Windows App Runtime, Visual C++ runtime and SDL3. The installer runs per user and preserves user-data on uninstall. For the portable edition, extract the entire folder before launch. The binaries are unsigned. Supply your own games, drivers and any game-specific prerequisites.
 

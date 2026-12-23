@@ -1,6 +1,6 @@
 # RSE field guide
 
-**Retro Seamless Engine 1.0.3 · Windows 11 x64**
+**Retro Seamless Engine 1.0.4 · Windows 11 x64**
 
 Start with a game you already own. Choose one question and follow it through the pipeline.
 

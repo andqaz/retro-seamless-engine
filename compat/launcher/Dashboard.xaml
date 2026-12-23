@@ -418,6 +418,11 @@
                             </Grid>
                                 <ToggleSwitch x:Name="SourceShading" Visibility="Collapsed" Header="World lighting and shadows"
                                     AutomationProperties.Name="World lighting and shadows" OnContent="On" OffContent="Off"/>
+                            <ComboBox x:Name="LightingModel" Header="Lighting model" Visibility="Collapsed"
+                                      AutomationProperties.Name="Lighting model" HorizontalAlignment="Stretch">
+                                <ComboBoxItem Content="RSE Lumen"/>
+                                <ComboBoxItem Content="RSE Lumen 2"/>
+                            </ComboBox>
                             <ToggleSwitch x:Name="WindowFilter" Header="Window filter · Experimental" OnContent="Direct3D 11" OffContent="In-game"/>
                             <TextBlock x:Name="CaptureInfo" Style="{StaticResource Detail}" TextWrapping="Wrap" Text="Choose screen effects before launching. Prepared models use a separate setting. Use windowed or borderless SDR. Ctrl+F10 saves a comparison with effects on and Split comparison off."/>
 

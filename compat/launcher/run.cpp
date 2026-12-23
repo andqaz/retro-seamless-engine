@@ -122,7 +122,7 @@ void GameLibrary::run(unsigned index,bool showcase) {
         throw hresult_invalid_argument(L"Prepare the model copy before launching.");
     const bool studio=job.gold;
     if(job.gold) {
-        rse::geometry::prepareStudio(job,paths.modules);
+        rse::geometry::prepareStudio(job,paths.modules,g.lumen2);
         rse::geometry::writeStudioProfile(job,g);
         try {
             rse::assets::apply(job.source,g.officialModels);

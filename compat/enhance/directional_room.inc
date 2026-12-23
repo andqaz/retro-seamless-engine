@@ -44,7 +44,19 @@ vec3 directionalResponse(vec3 normal,mat3 gradients,vec3 raw,vec3 lit,vec3 energ
     float wrap=warm*min(1.0,finishing.x+.6*finishing.z);
     // Тёплый рассеянный свет смягчает переход к собственной тени.
     vec3 scatter=wrap*vec3(.060,.029,.016)*energy*(1.0-y);
+)DIR"
+#ifdef RSE_CLASSIC_LIGHT
+R"DIR(
     vec3 diffuse=incidence*(.57-.34*wrap)+.085*wrap*energy;
+)DIR"
+#else
+R"DIR(
+    // Не усиливаем шум в областях почти постоянного освещения.
+    float confidence=smoothstep(.03,.22,luma(strength));
+    vec3 diffuse=incidence*(.57+.23*confidence-.38*wrap)+.06*wrap*energy;
+)DIR"
+#endif
+R"DIR(
     vec3 sheen=max(incidence,vec3(0));
     sheen*=sheen*neutral*finishing.y*smoothstep(.22,.64,y);
     vec3 response=lit*diffuse+.18*sheen+scatter;

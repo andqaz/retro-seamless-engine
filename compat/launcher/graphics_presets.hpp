@@ -17,6 +17,7 @@ inline VisualSettings presetFor(const Game& game,Quality level) {
     if(level==Quality::Original) return settings;
 
     const bool maximum=level==Quality::Maximum;
+    settings.lumen2=maximum && game.studioAvailable();
     const bool high=maximum || level==Quality::High;
     const bool sprites=game.id==L"cnc" || game.id==L"dune" ||
         game.steamId==2229850 || game.steamId==2229880;

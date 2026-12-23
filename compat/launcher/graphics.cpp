@@ -59,7 +59,7 @@ void Dashboard::setupGraphics() {
     auto filter=root.FindName(L"Filter").as<ComboBox>();
     for(int i=0;i<int(std::size(rse::filters));++i)
         filter.Items().Append(box_value(hstring(filterName(i))));
-    for(auto control:{filter,root.FindName(L"ModelQuality").as<ComboBox>(),root.FindName(L"Reconstruction").as<ComboBox>(),root.FindName(L"GoldRate").as<ComboBox>()})
+    for(auto control:{filter,root.FindName(L"LightingModel").as<ComboBox>(),root.FindName(L"ModelQuality").as<ComboBox>(),root.FindName(L"Reconstruction").as<ComboBox>(),root.FindName(L"GoldRate").as<ComboBox>()})
         control.SelectionChanged([this](auto&&,auto&&){save();});
     for(auto name:{L"DetailLevel",L"ColorLevel",L"EdgeLevel",L"RecoveryLevel",L"LightLevel",L"SurfaceLevel",L"GlowLevel",L"AtmosphereLevel"})
         root.FindName(name).as<Slider>().ValueChanged([this](auto&&,auto&&){save();});
@@ -142,6 +142,9 @@ void Dashboard::showGraphics() {
     auto models=root.FindName(L"ModelQuality").as<ComboBox>();
     auto sourceShading=root.FindName(L"SourceShading").as<ToggleSwitch>();
     sourceShading.Visibility(((source && game.modelQuality) || game.studioAvailable())?Visibility::Visible:Visibility::Collapsed);
+    auto lighting=root.FindName(L"LightingModel").as<ComboBox>();
+    lighting.Visibility(game.studioAvailable()?Visibility::Visible:Visibility::Collapsed);
+    lighting.SelectedIndex(game.lumen2?1:0);
     sourceShading.IsOn(game.studioAvailable()?game.preferStudio:game.effects);
     models.Visibility(files?Visibility::Visible:Visibility::Collapsed);
     models.Items().GetAt(4).as<ComboBoxItem>().Content(box_value(hstring(source?L"Ultra+":rse::i18n::label(L"Ultra+ · Dense"))));
@@ -222,6 +225,7 @@ void Dashboard::readGraphics() {
     game.atmosphere=int(root.FindName(L"AtmosphereLevel").as<Slider>().Value());
     game.glow=int(root.FindName(L"GlowLevel").as<Slider>().Value());
     update(L"Reconstruction",game.reconstruction);
+    game.lumen2=game.studioAvailable() && root.FindName(L"LightingModel").as<ComboBox>().SelectedIndex()==1;
     game.split=root.FindName(L"ComparePass").as<ToggleSwitch>().IsOn();
     if(previous!=static_cast<const rse::VisualSettings&>(game)) rse::trackQuality(game);
     describeGraphics();
@@ -230,6 +234,7 @@ void Dashboard::readGraphics() {
 void Dashboard::describeGraphics() {
     const auto& game=library.games[selected];
     auto pack=root.FindName(L"OfficialModels").as<ToggleSwitch>();
+    root.FindName(L"LightingModel").as<ComboBox>().IsEnabled(game.enhance && game.preferStudio);
     const bool installed=game.studioAvailable() && pack.IsEnabled();
     const bool active=installed && game.officialModels && game.enhance && game.preferStudio;
     auto note=!game.studioAvailable()?L"No supported official pack for this game. RSE effects work independently.":
@@ -343,7 +348,7 @@ void Dashboard::describeGraphics() {
     if(game.enhance) {
         if(active)add(L"Valve HD");
         if(game.studioAvailable() && game.preferStudio) {
-            add(label(L"World lighting and shadows"));
+            add(game.lumen2?L"RSE Lumen 2":L"RSE Lumen");
         }
         if(supported && game.reconstruction) add(label(game.reconstruction==1?L"Spatial · single frame":
             game.reconstruction==2?L"Temporal · two frames":L"Pixel grid · 2× blocks"));

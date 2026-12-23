@@ -11,6 +11,7 @@ enum class Quality { Original, Balanced, High, Maximum, Custom };
 struct VisualSettings {
     // Разрешает встроенный адаптер вместо захвата окна при наличии поддержки.
     bool preferStudio=true;
+    bool lumen2=false;
     int filter{};
     int reconstruction{}; // 0 — исходное ядро, 1 — один кадр, 2 — перенос истории, 3 — сетка 2×.
     bool smooth{}, effects{}, smoothModels{}, hdTextures{}, worldTextures{};

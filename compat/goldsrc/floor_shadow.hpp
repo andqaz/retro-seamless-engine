@@ -64,7 +64,11 @@ inline std::vector<Lamp> lamps(std::string_view text){
             float gain{};
             if(color>>gain)power*=gain/255.f;
         }
+#ifdef RSE_CLASSIC_LIGHT
         if(power>0 && power<65536)result.push_back({p,power,tint,{},group?416.f:236.f,group,!group || !(flags&1)});
+#else
+        if(power>0 && power<65536)result.push_back({p,power,tint,{},std::clamp(std::sqrt(power)*(group?28.f:22.f),96.f,448.f),group,!group || !(flags&1)});
+#endif
     }
     return result;
 }

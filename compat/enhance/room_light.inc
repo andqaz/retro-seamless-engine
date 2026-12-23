@@ -116,6 +116,9 @@ vec3 applyRoomLight(vec2 uv,float z,vec3 raw,vec3 rgb,float power){
     if(any(lessThan(coord,vec3(0))) || any(greaterThan(coord,vec3(1))))return rgb;
     vec4 field=texture3D(roomLight,coord);
     vec3 energy=field.rgb/max(.06,field.a);
+)RSE"
+#ifdef RSE_CLASSIC_LIGHT
+R"RSE(
     float level=luma(raw);
     float shade=smoothstep(.19,.78,luma(energy));
     vec3 tint=energy-vec3(luma(energy));
@@ -124,6 +127,36 @@ vec3 applyRoomLight(vec2 uv,float z,vec3 raw,vec3 rgb,float power){
     weight*=1.0-smoothstep(.63,.98,max(raw.r,max(raw.g,raw.b)));
     vec3 correction=vec3(mix(-.35,.42,shade))+.86*tint;
     vec3 bounce=energy*(1.0-level)*.078;
+)RSE"
+#else
+R"RSE(
+    // После интерполяции возвращаем соотношение энергий RGB. Каналы
+    // в кеше остаются независимыми при переключении цветной лампы.
+    vec3 linearLight=energy/max(vec3(.035),1.0-energy);
+    float dominant=max(linearLight.r,max(linearLight.g,linearLight.b));
+    vec3 incidentLight=linearLight/(1.0+.72*dominant+.28*linearLight);
+    float level=luma(raw);
+    float shade=smoothstep(.23,.80,luma(energy));
+    vec3 tint=incidentLight-vec3(luma(incidentLight));
+    float weight=min(1.0,power*2.78)*smoothstep(.02,.32,field.a);
+    // Подсвеченные экраны и сигнальные огни сохраняют собственную яркость.
+    weight*=1.0-smoothstep(.63,.98,max(raw.r,max(raw.g,raw.b)));
+    // Цветная засветка не должна превращаться в серую тень у синих ламп.
+    float flux=max(energy.r,max(energy.g,energy.b));
+    float spill=smoothstep(.08,.62,flux)*smoothstep(.04,.42,length(tint));
+    shade=mix(shade,smoothstep(.19,.78,flux),.48*spill);
+    // Холодный заполняющий свет только в нейтральной полутени.
+    float fill=(1.0-spill)*(1.0-shade)*smoothstep(.04,.32,level);
+    // Холодный отсвет усиливается на нейтральных материалах, а не на коже.
+    float cool=smoothstep(.008,.18,tint.b-tint.r);
+    float skin=smoothstep(.02,.13,raw.r-raw.g)*smoothstep(.0,.07,raw.g-raw.b);
+    float chromatic=mix(1.10,1.92,cool)*(1.0-.38*skin);
+    vec3 correction=vec3(mix(-.33,.39,shade))+chromatic*tint+
+                    fill*vec3(-.05,.002,.095)*(1.0-.7*skin);
+    vec3 bounce=incidentLight*(1.0-level)*(.065+.17*spill+.11*cool);
+)RSE"
+#endif
+R"RSE(
     // Цветные изменения света уже содержатся в игровом кадре. Не гасим
     // красный сигнал или вспышку в зоне, затенённой статичной картой.
     float peak=max(raw.r,max(raw.g,raw.b));
@@ -149,6 +182,9 @@ vec3 applyRoomLight(vec2 uv,float z,vec3 raw,vec3 rgb,float power){
         normal=roomNormal(uv,z,eye);
         lit+=weight*directionalResponse(normal,gradients,raw,lit,energy);
     }
+)RSE"
+#ifdef RSE_CLASSIC_LIGHT
+R"RSE(
     lit*=1.0-weight*recess*mix(.36,.17,shade);
     vec3 direct;
     // Для яркого пола используем высоту опоры. Экранная нормаль
@@ -157,5 +193,36 @@ vec3 applyRoomLight(vec2 uv,float z,vec3 raw,vec3 rgb,float power){
     float influence=weight*smoothstep(.015,.22,luma(energy))*smoothstep(.025,.16,level);
     lit+=influence*lit*(min(direct,vec3(0))+max(direct,vec3(0))*(1.0-lit));
     return lit*(1.0-shadow);
+)RSE"
+#else
+R"RSE(
+    lit*=1.0-weight*recess*mix(.44,.22,shade);
+    vec3 direct;
+    // Для яркого пола используем высоту опоры. Экранная нормаль
+    // ненадёжна у самой подошвы, где соседний пиксель попадает на обувь.
+    vec3 shadow=groundContact(pos,normal,direct,weight,min(1.0,power*2.78));
+    float influence=weight*smoothstep(.015,.22,luma(energy))*smoothstep(.025,.16,level);
+    lit+=influence*lit*(min(direct,vec3(0))+max(direct,vec3(0))*(1.0-lit));
+    // Интегрируем только освещённую часть воздуха между камерой и поверхностью.
+    vec3 camera=gl_ModelViewMatrixInverse[3].xyz;
+    vec3 path=pos-camera;
+    vec3 scatter=vec3(0.0);
+    for(int i=0;i<6;i++){
+        vec3 sampleCoord=coord-path*roomScale.xyz*((float(i)+.5)/6.0);
+        vec4 air=texture3D(roomLight,sampleCoord);
+        float bright=max(air.r,max(air.g,air.b));
+        float saturation=bright-min(air.r,min(air.g,air.b));
+        scatter+=air.rgb*air.rgb*smoothstep(.50,.93,bright)*(.34+1.62*saturation);
+    }
+    float density=min(.19,length(path)*.00052)*min(1.0,power*2.78);
+    // Сохраняем фактуру в собственной тени до применения падающей тени.
+    float toe=1.0-smoothstep(.025,.19,luma(lit));
+    lit=mix(lit,max(lit,rgb*.68),toe);
+    vec3 shaded=lit*(1.0-shadow);
+    return shaded+(1.0-shaded)*scatter*(density/6.0)*(1.0-shadow)*smoothstep(.02,.27,level);
+
+)RSE"
+#endif
+R"RSE(
 }
 )RSE"

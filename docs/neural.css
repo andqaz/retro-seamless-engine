@@ -65,3 +65,9 @@ figcaption{margin-top:8px}
  .flow small{font-size:10px}
  .inspector{padding:12px}
 }
+
+#lighting{margin:72px 0;scroll-margin-top:88px}
+#lighting p{max-width:78ch;color:#c5c4d3}
+.light-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.light-pair a{color:var(--ice);font-weight:600}
+.light-pair img{display:block;width:100%;height:auto;border-radius:8px;margin-bottom:8px}

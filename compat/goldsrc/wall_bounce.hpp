@@ -17,6 +17,11 @@ struct WallPatch {
     Point center,normal;
     size_t source;
     float radius;
+    Point albedo{1,1,1};
+    /// Цвет переотражённого света с учётом поглощения поверхностью.
+    Point reflected(const Lamp& lamp)const{
+        return {lamp.color.x*albedo.x,lamp.color.y*albedo.y,lamp.color.z*albedo.z};
+    }
 
     /// Доля рассеянной энергии в ячейке перед стеной. Рассчитывается
     /// при загрузке даже для погашенной лампы, чтобы её можно было включить.
@@ -46,7 +51,7 @@ struct WallPatch {
         Point outgoing=normal*(depth+radius*.82f)+across*.55f;
         float length=std::sqrt(dot(outgoing,outgoing));
         Point direction=outgoing*(1.f/std::max({1.f,length*.88f,-d.z}));
-        return {direction,lamp.color,power};
+        return {direction,reflected(lamp),power};
     }
 };
 
