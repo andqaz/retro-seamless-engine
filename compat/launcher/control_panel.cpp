@@ -9,6 +9,7 @@
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
 #include "dashboard.hpp"
+#include "local_emperor.hpp"
 #include "localization.hpp"
 #include "gamepad.hpp"
 
@@ -63,7 +64,8 @@ void Dashboard::applyLayout() {
 }
 
 void Dashboard::setupControls() {
-    root.FindName(L"ControlsPanel").as<Expander>().Expanding([this](auto&&,auto&&){
+    root.FindName(L"TabPage3").as<StackPanel>().RegisterPropertyChangedCallback(UIElement::VisibilityProperty(),[this](auto&&,auto&&){
+        if(root.FindName(L"TabPage3").as<StackPanel>().Visibility()!=Visibility::Visible)return;
         if(library.games[selected].external()) return;
         auto rows=root.FindName(L"BindingRows").as<StackPanel>().Children();
         if(rows.Size()) return;
@@ -141,7 +143,6 @@ void Dashboard::showControls() {
     visible(L"LocalPanel",game.external());
     visible(L"LocalControls",game.external());
     visible(L"LocalAdvice",game.external());
-    visible(L"CustomArtwork",!game.steamId);
     visible(L"WasdArrows",game.external() && !game.steamId);
     root.FindName(L"WasdArrows").as<ToggleSwitch>().IsOn(p.modern);
     visible(L"ControlsPanel",!game.external());
@@ -149,10 +150,10 @@ void Dashboard::showControls() {
     visible(L"NetworkPanel",game.layer());
     visible(L"OptimizeRow",game.layer());
     visible(L"TraceRow",game.layer());
-    visible(L"GameSettings",game.layer() || game.shooter());
-    visible(L"GraphicsPanel",game.layer() || game.shooter());
+    visible(L"GameSettings",rse::localEmperor(game) || game.layer() || game.shooter());
+    visible(L"GraphicsPanel",rse::localEmperor(game) || game.layer() || game.shooter());
     visible(L"EditLayout",false);
-    auto expanded=root.FindName(L"ControlsPanel").as<Expander>().IsExpanded();
+    auto expanded=root.FindName(L"TabPage3").as<StackPanel>().Visibility()==Visibility::Visible;
     if(game.external() || !expanded) root.FindName(L"BindingRows").as<StackPanel>().Children().Clear();
     if(game.external()) { updatingControls=false; return; }
     visible(L"DeviceStatus",p.modern && p.controller);

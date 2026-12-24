@@ -5,6 +5,9 @@
 #include "../../guest/rsed3d/protocol.h"
 #include <cstring>
 #include <chrono>
+#ifdef RSE_WIN32_LAYER
+#include "../../compat/enhance/scene_light.hpp"
+#endif
 
 namespace {
 template <class T, class F> HRESULT transfer(std::span<unsigned> payload, bool read, F action) {
@@ -100,6 +103,9 @@ HRESULT RseD3d::state(std::span<unsigned> words) {
                 if (read) return device_->GetLight(slot, p);
                 if (p->Type < D3DLIGHT_POINT || p->Type > D3DLIGHT_DIRECTIONAL)
                     return D3DERR_INVALIDCALL;
+#ifdef RSE_WIN32_LAYER
+                if(rse::scene::light>0)*p=rse::scene::illuminate(*p);
+#endif
                 return device_->SetLight(slot, p);
             });
         break;

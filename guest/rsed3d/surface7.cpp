@@ -193,7 +193,7 @@ template <class T, class Desc, class Caps, class Region> void connect(REFIID id)
     };
     v.BltFast = [](T *p, DWORD x, DWORD y, T *src, RECT *from, DWORD flags) {
         if (owner<Surface>(p)->clipper) return DDERR_BLTFASTCANTCLIP;
-        if (!src || x > 2048 || y > 1536 ||
+        if (!src || x > screenExtent || y > 1536 ||
             flags & ~(DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY | DDBLTFAST_WAIT | DDBLTFAST_DONOTWAIT))
             return DDERR_INVALIDPARAMS;
         auto *s = owner<Surface>(src);

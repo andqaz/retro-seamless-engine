@@ -28,6 +28,10 @@ void Dashboard::arrangePane() {
     const double width=root.ActualWidth();
     if(width<=0)return;
     auto nav=root.FindName(L"Nav").as<NavigationView>();
+    root.FindName(L"SideTools").as<Grid>().Visibility(nav.IsPaneOpen()?Visibility::Visible:Visibility::Collapsed);
+    const auto captions=nav.IsPaneOpen()?Visibility::Visible:Visibility::Collapsed;
+    for(auto name:{L"HomeLabel",L"GamesHeading"})
+        root.FindName(name).as<TextBlock>().Visibility(captions);
     const double size=std::min(double(library.paneWidth),paneLimit(width));
     if(nav.OpenPaneLength()!=size)nav.OpenPaneLength(size);
     auto grip=root.FindName(L"PaneGrip").as<Border>();

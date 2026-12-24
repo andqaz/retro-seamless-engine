@@ -11,6 +11,7 @@
 #include "dashboard.hpp"
 #include "localization.hpp"
 #include "graphics_presets.hpp"
+#include "local_emperor.hpp"
 
 using namespace winrt;
 using namespace Microsoft::UI::Xaml;
@@ -47,6 +48,15 @@ void Dashboard::inspectInstallation() {
             info.Text(installation.issue+rse::i18n::label(L". The original executable remains available."));
             return;
         }
+        if(installation.id==L"emperor" && rse::localEmperor(game)){
+            const auto folder=rse::emperorData(game,library.base)/installation.id;
+            preparedIndex=int(selected);
+            label.Text(L"Emperor: Battle for Dune · Direct3D 7");
+            info.Text(rse::i18n::label(rse::sameInstallation(folder,installation.exe)?
+                L"The prepared copy is ready. Your original files stay separate.":
+                L"Prepare & play copies game files to the RSE data folder and configures the engine. Saves in the copy can differ from the original."));
+            return;
+        }
         for(unsigned i=0;i<library.games.size();++i) {
             const auto& profile=library.games[i];
             if(profile.id!=installation.id) continue;
@@ -72,14 +82,16 @@ void Dashboard::inspectInstallation() {
 
 void Dashboard::beginPreparation() {
     if(preparation.valid() || preparedIndex<0 || library.running()) return;
-    const auto data=library.base/L"user-data/compat";
+    const bool separate=preparedIndex==int(selected) && installation.id==L"emperor";
+    const auto data=separate?rse::emperorData(library.games[selected],library.base):library.base/L"user-data/compat";
     const auto index=unsigned(preparedIndex);
     auto info=root.FindName(L"PreparationInfo").as<TextBlock>();
-    if(library.games[index].available) {
+    if(separate?fs::exists(data/installation.id):library.games[index].available) {
         if(!rse::sameInstallation(data/installation.id,installation.exe)) {
             info.Text(rse::i18n::label(L"Source changed. Reopen the profile to check the installation."));
             return;
         }
+        if(separate){launch();return;}
         root.FindName(L"GameSearch").as<TextBox>().Text(L"");
         filterGames();
         openGame(index);

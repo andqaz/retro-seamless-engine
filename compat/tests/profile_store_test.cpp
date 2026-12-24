@@ -38,15 +38,23 @@ void testSharing(const fs::path& root) {
     fs::copy_file(L"RSE.png",art);
     GameLibrary source(root/L"one");
     auto id=source.addGame(first);
+    source.librarySort=3;
+    source.librarySources=6;
+    source.importSources=5;
+    source.importSort=4;
     source.games[id].officialModels=true;
     source.games[id].light=57;
     source.games[id].layout().modern=true;
     source.games[id].network.server=L"private.example";
     source.games[id].name=L"Example";
+    source.games[id].artStory=L"Описание из каталога";
     source.setArtwork(id,true,art);
     source.setArtwork(id,false,art);
     fs::remove(art);
     source.exportGame(id,file);
+    GameLibrary saved(root/L"one");
+    require(saved.librarySort==3 && saved.librarySources==6 && saved.importSources==5 &&
+            saved.importSort==4,"library filters round trip");
     auto bytes=read(file);
     require(bytes.starts_with("PK") && bytes.find("hl.exe")==std::string::npos &&
         bytes.find("private.example")==std::string::npos,"private data");
@@ -56,6 +64,7 @@ void testSharing(const fs::path& root) {
     require(target.importGame(file,second)==imported && target.games.size()==count,"duplicate import");
     GameLibrary restored(root/L"two");
     auto& game=restored.games.at(imported);
+    require(game.artStory==source.games[id].artStory,"artwork description round trip");
     require(game.officialModels,"official models preference");
     require(game.light==57 && game.executable==second && game.layout().modern && game.name==L"Example","settings");
     require(read(restored.artwork(imported))==read(L"RSE.png") &&

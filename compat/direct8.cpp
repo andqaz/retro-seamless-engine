@@ -15,6 +15,7 @@
 #include <algorithm>
 #include "enhance/d3d8.hpp"
 #include "enhance/material8.hpp"
+#include "enhance/scene_light.hpp"
 #pragma comment(linker,"/export:Direct3DCreate8=_create8@4")
 namespace {
 IDirect3D8Vtbl api{};
@@ -44,6 +45,12 @@ void prepareApi(IDirect3D8Vtbl &target) {
 }
 #undef RSE_METHOD
 
+HRESULT WINAPI sceneLight8(IDirect3DDevice8*,DWORD index,const D3DLIGHT8* source){
+    if(!source)return D3DERR_INVALIDCALL;
+    auto lit=rse::scene::illuminate(*source);
+    auto* real=deviceView.real;
+    return real->lpVtbl->SetLight(real,index,&lit);
+}
 unsigned maxFilter{};
 bool mipLinear{};
 HRESULT WINAPI textureState(IDirect3DDevice8 *view,DWORD stage,D3DTEXTURESTAGESTATETYPE key,DWORD value) {
@@ -85,6 +92,38 @@ ULONG WINAPI releaseDevice(IDirect3DDevice8*) {
     return d->lpVtbl->Release(d);
 }
 
+/// Zero Hour переиспользует глубину между кадрами при замене штатной поверхности.
+/// Сбрасываем только собственный INTZ после показа, не затрагивая цвет и цели игры.
+static void resetZeroDepth(IDirect3DDevice8* d) {
+    static const bool zero=[] {
+        wchar_t path[MAX_PATH]{};
+        const DWORD length=GetModuleFileNameW(nullptr,path,MAX_PATH);
+        if(!length || length>=MAX_PATH)return false;
+        auto name=wcsrchr(path,L'\\');
+        return name && !_wcsicmp(name+1,L"generalszh.exe");
+    }();
+    if(!zero)return;
+    auto v=d->lpVtbl;
+    IDirect3DSurface8* surface{};
+    if(FAILED(v->GetDepthStencilSurface(d,&surface)) || !surface)return;
+    D3DSURFACE_DESC desc{};
+    const auto hr=surface->lpVtbl->GetDesc(surface,&desc);
+    surface->lpVtbl->Release(surface);
+    if(FAILED(hr) || desc.Format!=rse::enhance::depthFormat8)return;
+    D3DVIEWPORT8 saved{};
+    if(FAILED(v->GetViewport(d,&saved)))return;
+    D3DVIEWPORT8 full{0,0,desc.Width,desc.Height,0,1};
+    if(FAILED(v->SetViewport(d,&full)))return;
+    const auto result=v->Clear(d,0,nullptr,D3DCLEAR_ZBUFFER|D3DCLEAR_STENCIL,0,1.f,0);
+    const auto restored=v->SetViewport(d,&saved);
+    static HRESULT last=S_FALSE;
+    const auto status=FAILED(restored)?restored:result;
+    if(status!=last) {
+        rse::mode("ZeroDepthReset",desc.Width,desc.Height,status);
+        last=status;
+    }
+}
+
 HRESULT WINAPI present(IDirect3DDevice8 *d, const RECT *src, const RECT *dst, HWND window, const RGNDATA *dirty) {
     auto *real = reinterpret_cast<Forward<IDirect3DDevice8> *>(d)->real;
     materials.poll(real);
@@ -103,7 +142,10 @@ HRESULT WINAPI present(IDirect3DDevice8 *d, const RECT *src, const RECT *dst, HW
     rse::clock().wait();
     if(capture)capture8::frame(real,"rse-frame.bmp");
     const auto result = real->lpVtbl->Present(real,src,dst,window,dirty);
-    if (SUCCEEDED(result)) rse::clock().finish();
+    if (SUCCEEDED(result)) {
+        if(rse::enhance::depthLightingEnabled())resetZeroDepth(real);
+        rse::clock().finish();
+    }
     return result;
 }
 
@@ -127,6 +169,7 @@ HRESULT WINAPI createDevice(IDirect3D8 *a, UINT adapter, D3DDEVTYPE type, HWND f
                       rse::enhance::attachDepth8(*out,pp));
         prepareDevice(device);
         device.Present = present;
+        if(rse::scene::light>0)device.SetLight=sceneLight8;
         if(rse::enhance::textureCache()){
             device.SetTexture=bindTexture;
             device.GetTexture=queryTexture;

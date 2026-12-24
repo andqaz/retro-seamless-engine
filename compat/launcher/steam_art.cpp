@@ -17,7 +17,7 @@ namespace rse::art {
 using Handle=std::unique_ptr<void,decltype(&WinHttpCloseHandle)>;
 mesh::Bytes get(const wchar_t* host,const std::wstring& path,size_t limit) {
     using namespace winrt;
-    Handle session(WinHttpOpen(L"RSE/1.0",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,nullptr,nullptr,0),WinHttpCloseHandle);
+    Handle session(WinHttpOpen(L"RSE/1.0 (https://github.com/andqaz/retro-seamless-engine)",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,nullptr,nullptr,0),WinHttpCloseHandle);
     check_bool(session && WinHttpSetTimeouts(session.get(),5000,6000,6000,10000));
     Handle server(WinHttpConnect(session.get(),host,INTERNET_DEFAULT_HTTPS_PORT,0),WinHttpCloseHandle);
     if(!server)throw_last_error();

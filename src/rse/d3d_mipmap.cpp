@@ -18,7 +18,7 @@ HRESULT RseD3d::autoMip(std::span<const unsigned> p) {
         rse_texture::Layout layout{};
         if (!rse_texture::targetFormat(fmt) || !layout.init(p[2], p[3], 0, fmt))
             return D3DERR_INVALIDCALL;
-        if (layout.bytes > VbeDisplay::adapterBytes - allocated_)
+        if (layout.bytes > resourceBudget - allocated_)
             return D3DERR_OUTOFVIDEOMEMORY;
         if (api_->CheckDeviceFormat(adapter_, D3DDEVTYPE_HAL, D3DFMT_X8R8G8B8,
                                     p[5], D3DRTYPE_TEXTURE, fmt) != D3D_OK)

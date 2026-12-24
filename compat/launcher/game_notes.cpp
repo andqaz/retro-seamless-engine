@@ -63,6 +63,11 @@ constexpr Note notes[]={
 };
 }
 
+/// Использует общий кеш описаний Steam только после наведения на карточку.
+void loadCardStory(winrt::Microsoft::UI::Xaml::Controls::TextBlock const& block,unsigned app) {
+    showStory(block,app);
+}
+
 void Dashboard::describeGame() {
     using namespace winrt::Microsoft::UI::Xaml::Controls;
     const auto& game=library.games[selected];
@@ -77,7 +82,11 @@ void Dashboard::describeGame() {
     using winrt::Microsoft::UI::Xaml::Visibility;
     gogScreens.Visibility(Visibility::Collapsed);
     gogScreens.Children().Clear();
-    if(!game.gogId)showStory(story,game.steamId);
+    if(!game.artStory.empty()) {
+        story.Tag(nullptr);
+        story.Text(game.artStory);
+        story.Visibility(Visibility::Visible);
+    } else if(!game.gogId)showStory(story,game.steamId);
     else {
         story.Tag(nullptr);
         story.Visibility(Visibility::Collapsed);

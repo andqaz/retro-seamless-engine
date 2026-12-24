@@ -25,6 +25,7 @@ std::vector<fs::path> rse::gameTargets(const fs::path& data,const std::wstring& 
         network(fs::path(docs)/(id==L"zero"?L"Command and Conquer Generals Zero Hour Data/Options.ini":
                                               L"Command and Conquer Generals Data/Options.ini"));
     } else if(id==L"emperor") {
+        add(L"screenres.ini");
         add(L"ddraw.dll");
         add(L"d3drm.dll");
         wchar_t host[MAX_COMPUTERNAME_LENGTH+1]{};

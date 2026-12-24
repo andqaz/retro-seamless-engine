@@ -20,7 +20,7 @@ vec2 reliefAxis(vec2 uv, vec2 dir,float centerZ) {
     // Ближняя сторона даёт устойчивую производную у границы двух объектов.
     float tilt=abs(slope.x)<abs(slope.y)?-slope.x:slope.y;
     float bend=slope.x+slope.y;
-#ifdef RSE_LIGHT_MAP
+#if defined(RSE_LIGHT_MAP) || defined(RSE_DEPTH9)
     // Односторонняя ступень глубины не является вогнутой поверхностью.
     // На границе оставляем наклон непрерывной стороны, но исключаем
     // ложную кривизну даже при небольшом отрыве модели от стены.
@@ -99,10 +99,15 @@ vec3 geometryEnhance(vec2 uv,vec2 x,vec2 y,vec3 c,vec3 result,vec3 detail,float 
                 occlusion=2.0*contactAt(uv,z)*smoothstep(0.06,0.28,level);
             } else
 #endif
+#ifdef RSE_DEPTH9
+            occlusion=localBlocker(uv,sx,z,ax.y)+localBlocker(uv,-sx,z,-ax.y)
+                     +localBlocker(uv,sy,z,ay.y)+localBlocker(uv,-sy,z,-ay.y);
+#else
             occlusion=localBlocker(uv,4.0*sx,z,reach.x)
                            +localBlocker(uv,-4.0*sx,z,-reach.x)
                            +localBlocker(uv,4.0*sy,z,reach.y)
                            +localBlocker(uv,-4.0*sy,z,-reach.y);
+#endif
 #ifdef RSE_DEPTH9
             // На D3D9 нет отдельной карты контактов. Дополняем осевые выборки
             // проверкой вдоль локального света с двумя длинами луча.
@@ -112,7 +117,11 @@ vec3 geometryEnhance(vec2 uv,vec2 x,vec2 y,vec3 c,vec3 result,vec3 detail,float 
                              0.6*localBlocker(uv,5.0*toward,z,5.0*tilt));
             // Не усиливаем фоновое затенение на стороне, обращённой к лампе.
             // Направленная составляющая появляется только за преградой.
-            occlusion=mix(min(occlusion,2.0),0.28*min(occlusion,2.0)+1.72*direct,incident.z);
+            // Дальние осевые пробы давали тёмный ободок вокруг техники.
+            // Оставляем направленную тень и слабый контакт только у основания.
+            occlusion=.12*min(occlusion,1.0)+1.42*direct*incident.z;
+            shape=0.;
+            corner=0.;
 #endif
             float response=0.095*diffuse+0.034*curvature-0.017*contact;
             response-=min(occlusion,2.0)*min(0.026+0.032*incident.z,0.19*level);

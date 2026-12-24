@@ -16,6 +16,7 @@
 #include "network.hpp"
 #include "camera.hpp"
 #include "window_enhance.hpp"
+#include "fps_overlay.hpp"
 #include "bindings.hpp"
 #include "visual_settings.hpp"
 
@@ -30,7 +31,7 @@ struct Game : rse::VisualSettings {
     rse::Quality quality=rse::Quality::Custom;
     rse::VisualSettings manual;
     std::wstring id, name, api, image;
-    std::wstring coverFile,bannerFile;
+    std::wstring coverFile,bannerFile,artStory;
     int fps=30;
     int defaultFps=fps;
     std::vector<rse::Layout> layouts{rse::defaults(id)};
@@ -51,6 +52,8 @@ struct Game : rse::VisualSettings {
     int comparisonPosition=-1;
     bool fullPeriod=false;
     int resolution{}, aspect{}; // Индексы ранних профилей 1.0.
+    bool showFps{};
+    int engineQuality{};
     rse::Extent displaySize{};
     rse::ScreenMode screenMode=rse::ScreenMode::Automatic;
     /// Проверяет наличие адаптера одиночного GoldSrc, исключая другие приложения Steam.
@@ -132,10 +135,13 @@ public:
     void restoreProfiles(const std::wstring& name);
     std::vector<Game> games;
     rse::WindowEnhancer output;
+    rse::FpsOverlay fpsOverlay;
     int active=-1;
     std::uintmax_t sessionLogOffset{};
     static constexpr int minPane=208, maxPane=480;
     int paneWidth=248;
+    unsigned librarySort{};
+    unsigned librarySources{7},importSources{7},importSort{2};
     std::wstring lastGame;
     bool autoUpdate=true;
     std::wstring language=L"auto";

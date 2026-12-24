@@ -10,6 +10,7 @@
 #include "probe7.hpp"
 #include "wide7.hpp"
 #include "window_events.hpp"
+#include "emperor_camera.hpp"
 
 namespace {
 HWND game{};
@@ -64,10 +65,11 @@ void nativePacket(unsigned *packet) {
         RECT client{};
         if (!GetClientRect(game,&client)) return;
         if (client.right!=LONG(width) || client.bottom!=LONG(height)) place();
+        rse::startEmperorCamera();
         const bool sample=probe7::requested();
         if(sample) probe7::capture(*gpu,width,height,"rse-frame.bmp");
-        rse::clock().wait();
         const auto applied=gpu->enhanceWindow();
+        rse::clock().wait();
         if(sample && applied==S_OK)probe7::capture(*gpu,width,height,"rse-enhanced.bmp");
         auto hr=gpu->presentWindow(game);
         static HRESULT previous=S_FALSE;
@@ -87,4 +89,13 @@ void nativePacket(unsigned *packet) {
     if (p[0]==RD_OPEN) rse::mode("RSE HAL",width,height,hr);
     static unsigned errors{};
     if (FAILED(hr) && errors++<10) rse::mode("Rejected",p[0],unsigned(p.size()),hr);
+}
+
+void nativeDisplayMode(unsigned& w,unsigned& h) {
+    w=requestedSize("RSE_VIEW_WIDTH",SM_CXSCREEN,3840);
+    h=requestedSize("RSE_VIEW_HEIGHT",SM_CYSCREEN,1536);
+    char flag[8]{};
+    if(GetEnvironmentVariableA("RSE_WIDE",flag,sizeof(flag)) && flag[0]=='1' && w>h*4/3)
+        w=h*4/3;
+    if(w<640 || h<480 || w>screenExtent || h>1536)w=0;
 }

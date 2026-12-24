@@ -18,8 +18,9 @@ struct FrameOptions {
     bool borderless{};
     int reconstruction{};
     bool lumen2{};
+    unsigned char localLights{}; // 1 — панель справа, 2 — панель снизу.
 };
-/// Сеанс захвата только активного окна заданного процесса.
+/// Сеанс захвата выбранного игрового окна, включая работу в фоне.
 class WindowEnhancer {
     std::atomic<long> failure{};
     std::atomic<bool> visible{};

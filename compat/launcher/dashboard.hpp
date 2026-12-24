@@ -51,7 +51,9 @@ class Dashboard {
     void showArtwork();
     void setupSharing(HWND owner);
     /// Связывает поиск Steam с текущей карточкой и временем жизни таймера окна.
-    void setupArtworkSearch();
+    void setupArtworkSearch(HWND owner);
+    /// Возвращает выбранное локальное изображение либо пустой путь при отмене.
+    static std::filesystem::path chooseArtFile(HWND owner,bool banner);
     /// Возвращает выбранный EXE или пустой путь при отмене диалога.
     /// Выбирает локальный манифест GOG. При отмене возвращает пустой путь.
     static std::filesystem::path chooseGog(HWND owner);
@@ -72,6 +74,9 @@ class Dashboard {
     void profileMessage(const std::wstring& text,bool error=false);
     void locateGame(HWND owner);
     void setupGameList();
+    void setupHome();
+    void setupFilters();
+    void refreshHome();
     /// Настраивает заголовок и изменение ширины панели библиотеки.
     void setupPaneResize();
     /// Ограничивает видимую ширину панели, сохраняя выбранный размер в профиле.
@@ -97,6 +102,8 @@ class Dashboard {
     void showGraphics();
     void readGraphics();
     void describeGraphics();
+    /// Связывает вкладки профиля и компактный выбор раздела.
+    void setupProfileTabs();
     void arrange();
     void history();
     void select(unsigned index);
@@ -109,6 +116,8 @@ class Dashboard {
 public:
     /// Открывает тестовую сцену установленной игры Steam через её сохранённый профиль.
     void previewSteam(unsigned appId);
+    /// Показывает обложки отфильтрованной библиотеки, сохраняя активный профиль.
+    void showHome();
     /// Останавливает копирование при закрытии окна.
     ~Dashboard() { if(progress) progress->cancel=true; }
     /// Возвращает начальный размер из настроек лаунчера.

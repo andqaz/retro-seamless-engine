@@ -57,13 +57,13 @@ inline void layout(Window window) {
     const auto root=window.Content().as<FrameworkElement>();
     auto nav=root.FindName(L"Nav").as<NavigationView>();
     auto list=root.FindName(L"GameList").as<ListView>();
-    auto controls=root.FindName(L"ControlsPanel").as<Expander>();
+    auto controls=root.FindName(L"ControlsPanel").as<StackPanel>();
     auto rows=root.FindName(L"BindingRows").as<StackPanel>().Children();
     if(rows.Size() || controls.Visibility()!=Visibility::Visible) ExitProcess(28);
-    controls.IsExpanded(true);
+    root.FindName(L"CompactTabs").as<ComboBox>().SelectedIndex(3);
     root.UpdateLayout();
     if(!rows.Size()) ExitProcess(29);
-    controls.IsExpanded(false);
+    root.FindName(L"CompactTabs").as<ComboBox>().SelectedIndex(0);
     auto reconstruction=root.FindName(L"Reconstruction").as<ComboBox>();
     if(reconstruction.Items().Size()!=4 || reconstruction.SelectedIndex()!=0) ExitProcess(38);
     root.FindName(L"Enhance").as<ToggleSwitch>().IsOn(true);

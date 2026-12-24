@@ -5,6 +5,8 @@
 #pragma once
 #define NOMINMAX
 #include <windows.h>
+#include <timeapi.h>
+#pragma comment(lib,"winmm.lib")
 #include <cstdio>
 #include <cstdlib>
 #include "frame_trace.hpp"
@@ -15,7 +17,10 @@ class FrameClock {
     LARGE_INTEGER freq{};
     LONGLONG period{}, deadline{}, previous{};
     HANDLE timer{};
+    bool fineTimer{};
     FrameTrace trace;
+    HANDLE counter{};
+    volatile LONG* presents{};
     static LONGLONG now() {
         LARGE_INTEGER n;
         QueryPerformanceCounter(&n);
@@ -25,11 +30,21 @@ public:
     /// Создаёт таймер при первом обращении вне DllMain.
     FrameClock() {
         QueryPerformanceFrequency(&freq);
+        char enabled[2]{};
+        if(GetEnvironmentVariableA("RSE_SHOW_FPS",enabled,2)==1 && enabled[0]=='1') {
+            wchar_t name[64]{};
+            swprintf_s(name,L"Local\\RSE.Present.%lu",GetCurrentProcessId());
+            counter=CreateFileMappingW(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE,0,sizeof(LONG),name);
+            if(counter)presents=static_cast<volatile LONG*>(MapViewOfFile(counter,FILE_MAP_WRITE,0,0,sizeof(LONG)));
+        }
         char value[16]{};
         const auto size = GetEnvironmentVariableA("RSE_FPS", value, sizeof(value));
         const int fps = size && size < sizeof(value) ? std::atoi(value) : 0;
         if (fps >= 10 && fps <= 360) {
-            period = freq.QuadPart / fps;
+            // Старые движки сами вызывают Sleep(1) между двумя Present.
+            // Точный таймер RSE сам по себе не уменьшает шаг этих ожиданий.
+            fineTimer=timeBeginPeriod(1)==TIMERR_NOERROR;
+            period = (freq.QuadPart + fps/2) / fps;
             timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
                                              TIMER_MODIFY_STATE | SYNCHRONIZE);
         }
@@ -37,7 +52,10 @@ public:
     FrameClock(const FrameClock &) = delete;
     FrameClock &operator=(const FrameClock &) = delete;
     ~FrameClock() {
+        if(presents)UnmapViewOfFile(const_cast<LONG*>(presents));
+        if(counter)CloseHandle(counter);
         if (timer) CloseHandle(timer);
+        if(fineTimer)timeEndPeriod(1);
     }
     /// Начинает новую серию после возврата фокуса. Обычные задержки внутри игры остаются в CSV.
     void discontinuity() {
@@ -48,14 +66,19 @@ public:
     void wait() {
         if (!period) return;
         auto t = now();
-        if (!deadline || t > deadline + period) deadline = t;
+        if (!deadline || t >= deadline + period) deadline = t;
         while (t < deadline) {
             const auto us = (deadline - t) * 1000000 / freq.QuadPart;
             if (timer && us > 400) {
                 LARGE_INTEGER due;
                 due.QuadPart = -10 * (us - 250);
                 if (SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE))
-                    WaitForSingleObject(timer, 120);
+                {
+                    if(WaitForSingleObject(timer,DWORD((us+999)/1000))==WAIT_FAILED) {
+                        CloseHandle(timer);
+                        timer=nullptr;
+                    }
+                }
                 else Sleep(1);
             } else if (us > 2000) Sleep(1);
             else YieldProcessor();
@@ -63,11 +86,13 @@ public:
         }
         // После опоздания сдвигаем сетку, чтобы не выдавать пару кадров
         // практически без паузы. Малый джиттер остаётся в пределах одного такта.
-        if (t-deadline > period/3) deadline=t-period/8;
-        deadline += period;
+        const auto late=t-deadline;
+        const auto correction=period/16;
+        deadline=t+period-(late<correction?late:correction);
     }
     /// Записывает интервал между успешными вызовами вывода.
     void finish() {
+        if(presents)InterlockedIncrement(presents);
         if(!trace.active()) return;
         const auto t=now();
         if(previous) trace.append((t-previous)*1000.0/freq.QuadPart);

@@ -157,10 +157,24 @@ template <class T, class Desc, class S, class Callback> void connect(REFIID sid)
     v.EnumDisplayModes = [](T *, DWORD, Desc *filter, void *ctx, Callback cb) {
         if (!cb || (filter && filter->dwSize != sizeof(Desc)))
             return DDERR_INVALIDPARAMS;
-        constexpr unsigned modes[][2] = {{640, 480},  {800, 600},   {1024, 768},  {1280, 720},
-                                         {1280, 960}, {1280, 1024}, {1600, 1200}, {1920, 1080}};
+        unsigned modes[][2] = {{640, 480},  {800, 600},   {1024, 768},  {1280, 720},
+                                         {1280, 960}, {1280, 1024}, {1600, 1200}, {1920, 1080}
+#ifdef RSE_WIN32_LAYER
+                                         ,{0,0}
+#endif
+        };
+#ifdef RSE_WIN32_LAYER
+        // Меню пересохраняет только перечисленные DirectDraw размеры.
+        auto& requested=modes[sizeof(modes)/sizeof(modes[0])-1];
+        nativeDisplayMode(requested[0],requested[1]);
+        for(auto& m:modes) {
+            if(&m==&requested)break;
+            if(m[0]==requested[0] && m[1]==requested[1])requested[0]=0;
+        }
+#endif
         for (auto &m : modes)
             for (unsigned b = 8; b <= 32; b *= 2) {
+                if (!m[0])break;
                 if (filter &&
                     (((filter->dwFlags & DDSD_WIDTH) && filter->dwWidth != m[0]) ||
                      ((filter->dwFlags & DDSD_HEIGHT) && filter->dwHeight != m[1]) ||

@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / "build"
 RUNTIME = "1.8.260921001"
 SDL = "3.4.12"
-OUTPUT = ROOT / "output" / "windows" / "RSE-1.0.5-win-x64.zip"
+OUTPUT = ROOT / "output" / "windows" / "RSE-1.1.0-win-x64.zip"
 MODULES = ("d3d8.dll", "d3drm.dll", "rse7.dll", "rsegl.dll", "rseStudio.dll", "rseStudioClassic.dll", "ddraw.dll")
 RESOURCES = (
     "Dashboard.xaml",
@@ -105,6 +105,9 @@ def package(destination: Path) -> None:
                 add("modules/x86/" + name, (BUILD / "compat" / name).read_bytes())
             add("SDL3.dll", (sdl / "lib/x64/SDL3.dll").read_bytes())
             add("licenses/SDL3.txt", (sdl / "LICENSE.txt").read_bytes())
+            emperor = ROOT / "third_party" / "EmperorReborn"
+            add("licenses/EmperorReborn.txt", (emperor / "README.md").read_bytes() +
+                b"\n" + (emperor / "license.txt").read_bytes())
             for name in ("license.txt", "NOTICE.txt"):
                 add("licenses/WindowsAppRuntime-" + name, (runtime / name).read_bytes())
             for dll in sorted(crt.glob("*.dll")):

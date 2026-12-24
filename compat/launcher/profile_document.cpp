@@ -40,6 +40,16 @@ void GameLibrary::loadDocument(const std::string& bytes) {
     language=rse::i18n::codes[rse::i18n::index(json.GetNamedString(L"language",L"auto"))];
     const auto width=json.GetNamedNumber(L"paneWidth",248.);
     if(width>=minPane && width<=maxPane) paneWidth=int(width);
+    const double order=json.GetNamedNumber(L"librarySort",0.);
+    librarySort=order>=0 && order<=4 && std::floor(order)==order?unsigned(order):0;
+    auto sources=[&](const wchar_t* key) {
+        const double value=json.GetNamedNumber(key,7.);
+        return value>=1 && value<=7 && std::floor(value)==value?unsigned(value):7u;
+    };
+    librarySources=sources(L"librarySources");
+    importSources=sources(L"importSources");
+    auto importOrder=json.GetNamedNumber(L"importSort",2.);
+    importSort=importOrder>=2 && importOrder<=4 && std::floor(importOrder)==importOrder?unsigned(importOrder):2u;
     lastGame=json.GetNamedString(L"lastGame",L"").c_str();
     theme=choiceIndex(L"theme");
     windowMode=choiceIndex(L"windowMode");
@@ -88,6 +98,9 @@ void GameLibrary::loadDocument(const std::string& bytes) {
                 throw hresult_invalid_argument(L"Invalid artwork name.");
             return value;
         };
+        g.artStory=group.GetNamedString(L"artStory",L"");
+        if(g.artStory.size()>640 || g.artStory.find(L'\0')!=g.artStory.npos)
+            throw hresult_invalid_argument(L"Invalid artwork description.");
         g.coverFile=artName(L"coverFile");
         g.bannerFile=artName(L"bannerFile");
         auto fps=group.GetNamedNumber(L"fps",g.fps);
@@ -120,6 +133,8 @@ void GameLibrary::loadDocument(const std::string& bytes) {
         g.fullPeriod=group.GetNamedBoolean(L"fullPeriod",false);
         const double position=group.GetNamedNumber(L"comparisonPosition",-1.);
         g.comparisonPosition=position>=0 && position<=100?int(position):-1;
+        g.showFps=group.GetNamedBoolean(L"showFps",false);
+        g.engineQuality=choice(L"engineQuality",5);
         g.resolution=choice(L"resolution",std::size(rse::resolutions));
         g.aspect=choice(L"aspect",std::size(rse::ratios));
         auto w=choice(L"displayWidth",16385),h=choice(L"displayHeight",16385);
@@ -146,6 +161,10 @@ std::string GameLibrary::document() const {
     JsonObject json;
     json.SetNamedValue(L"schemaVersion",JsonValue::CreateNumberValue(schema));
     json.SetNamedValue(L"paneWidth",JsonValue::CreateNumberValue(paneWidth));
+    json.SetNamedValue(L"librarySort",JsonValue::CreateNumberValue(librarySort));
+    json.SetNamedValue(L"librarySources",JsonValue::CreateNumberValue(librarySources));
+    json.SetNamedValue(L"importSources",JsonValue::CreateNumberValue(importSources));
+    json.SetNamedValue(L"importSort",JsonValue::CreateNumberValue(importSort));
     json.SetNamedValue(L"lastGame",JsonValue::CreateStringValue(lastGame));
     json.SetNamedValue(L"previewCache",JsonValue::CreateNumberValue(previewCache));
     json.SetNamedValue(L"autoUpdate",JsonValue::CreateBooleanValue(autoUpdate));
@@ -158,6 +177,7 @@ std::string GameLibrary::document() const {
     JsonArray entries;
     for(auto &g:games) {
         JsonObject o;
+        o.SetNamedValue(L"artStory",JsonValue::CreateStringValue(g.artStory));
         if(!g.coverFile.empty())o.SetNamedValue(L"coverFile",JsonValue::CreateStringValue(g.coverFile));
         if(!g.bannerFile.empty())o.SetNamedValue(L"bannerFile",JsonValue::CreateStringValue(g.bannerFile));
         if(g.external()) {
@@ -181,6 +201,8 @@ std::string GameLibrary::document() const {
         o.SetNamedValue(L"fullPeriod",JsonValue::CreateBooleanValue(g.fullPeriod));
         o.SetNamedValue(L"resolution",JsonValue::CreateNumberValue(g.resolution));
         o.SetNamedValue(L"aspect",JsonValue::CreateNumberValue(g.aspect));
+        o.SetNamedValue(L"showFps",JsonValue::CreateBooleanValue(g.showFps));
+        o.SetNamedValue(L"engineQuality",JsonValue::CreateNumberValue(g.engineQuality));
         o.SetNamedValue(L"displayWidth",JsonValue::CreateNumberValue(g.displaySize.width));
         o.SetNamedValue(L"displayHeight",JsonValue::CreateNumberValue(g.displaySize.height));
         o.SetNamedValue(L"screenMode",JsonValue::CreateNumberValue(int(g.screenMode)));

@@ -53,6 +53,10 @@ fs::path Dashboard::chooseExe(HWND owner,const wchar_t* title) {
     return chooseFile(owner,label(title),{label(L"Windows games"),L"*.exe"});
 }
 
+fs::path Dashboard::chooseArtFile(HWND owner,bool banner) {
+    return chooseFile(owner,label(banner?L"Choose banner":L"Choose cover"),{L"PNG / JPEG",L"*.png;*.jpg;*.jpeg"});
+}
+
 void Dashboard::setupSharing(HWND owner) {
     auto bind=[this,owner](const wchar_t* key,auto action) {
         root.FindName(key).as<Button>().Click([this,owner,action](auto&&,auto&&){
@@ -74,21 +78,15 @@ void Dashboard::setupSharing(HWND owner) {
         openGame(index);
         root.FindName(L"Welcome").as<NavigationViewItem>().Visibility(Visibility::Collapsed);
     };
-    for(bool banner:{false,true}) {
-        bind(banner?L"ChooseBanner":L"ChooseCover",[this,banner,owner,refresh] {
-            auto file=chooseFile(owner,label(banner?L"Choose banner":L"Choose cover"),{L"PNG / JPEG",L"*.png;*.jpg;*.jpeg"});
-            if(file.empty())return;
-            library.setArtwork(selected,banner,file);
-            refresh(selected);
-        });
-    }
     bind(L"ClearArtwork",[this,refresh] {
         auto& g=library.games.at(selected);
         auto cover=std::move(g.coverFile),banner=std::move(g.bannerFile);
+        auto story=std::move(g.artStory);
+        g.artStory.clear();
         g.coverFile.clear();
         g.bannerFile.clear();
         try {library.save();}
-        catch(...) {g.coverFile.swap(cover);g.bannerFile.swap(banner);throw;}
+        catch(...) {g.artStory.swap(story);g.coverFile.swap(cover);g.bannerFile.swap(banner);throw;}
         refresh(selected);
     });
     COMDLG_FILTERSPEC profile{L"RSE",L"*.rseprofile"};
@@ -99,7 +97,7 @@ void Dashboard::setupSharing(HWND owner) {
         profileMessage(label(L"Profile exported."));
     });
     bind(L"ImportProfile",[this,owner,profile,refresh] {
-        root.FindName(L"SteamLibrary").as<Button>().Flyout().Hide();
+
         auto file=chooseFile(owner,label(L"Import profile"),profile);
         if(file.empty())return;
         auto package=rse::profiles::Archive::open(file);

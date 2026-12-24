@@ -10,12 +10,13 @@
 #include <numeric>
 #include <cmath>
 #include <winrt/Windows.Foundation.h>
+#include "local_emperor.hpp"
 using namespace winrt;
 namespace fs=std::filesystem;
 
 GameLibrary::GameLibrary(fs::path directory,Defaults) : paths(rse::AppPaths::resolve(directory)), base(paths.root), store(base), games{
     {L"generals",L"Generals",L"Direct3D 8",L"docs/compat/generals.png",30},
-    {L"emperor",L"Emperor: Battle for Dune",L"Direct3D 7",L"docs/compat/emperor.png",30},
+    {L"emperor",L"Emperor: Battle for Dune",L"Direct3D 7",L"docs/compat/emperor.png",60},
     {L"quake3",L"Quake III Arena",L"OpenGL",L"docs/compat/rsecheck.jpg",120},
     {L"doom",L"The Ultimate DOOM",L"UZDoom",L"docs/doom95-e1m1.png",120},
     {L"quake",L"Quake",L"Ironwail",L"",120},
@@ -48,6 +49,10 @@ GameLibrary::GameLibrary(fs::path directory,Defaults) : paths(rse::AppPaths::res
 void GameLibrary::adopt(GameLibrary& source) {
     games.swap(source.games);
     paneWidth=source.paneWidth;
+    librarySort=source.librarySort;
+    librarySources=source.librarySources;
+    importSources=source.importSources;
+    importSort=source.importSort;
     lastGame=source.lastGame;
     autoUpdate=source.autoUpdate;
     language=source.language;
@@ -130,6 +135,7 @@ SteamState steamState(unsigned id) {
 }
 
 void GameLibrary::endSession() {
+    fpsOverlay.stop();
     output.stop();
     camera.stop();
     if(process)CloseHandle(process);
@@ -168,9 +174,10 @@ bool GameLibrary::requestClose(){
 bool GameLibrary::running() {
     if(active<0)return false;
     const auto& game=games.at(active);
-    const bool canTransfer=game.steamId || game.gogId==1441704824u || game.id==L"emperor" || game.id==L"dune";
+    const bool canTransfer=rse::localEmperor(game) || game.steamId || game.gogId==1441704824u || game.id==L"emperor" || game.id==L"dune";
     if(process && WaitForSingleObject(process,0)==WAIT_TIMEOUT) {
         if(canTransfer)findGameWindow();
+        if(game.showFps)fpsOverlay.follow(gamePid(),output,sessionCapture);
         return true;
     }
     const auto state=steamState(game.steamId);

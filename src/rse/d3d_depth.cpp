@@ -39,7 +39,7 @@ HRESULT RseD3d::depth(std::span<const unsigned> p) {
         (p[4] != D3DFMT_D24S8 && p[4] != D3DFMT_D16) || !validSamples(p[5]) || p[6] > 1)
         return D3DERR_INVALIDCALL;
     const unsigned bytes = p[2] * p[3] * (p[4] == D3DFMT_D16 ? 2 : 4) * (p[5] ? p[5] : 1);
-    if (bytes > VbeDisplay::adapterBytes - allocated_)
+    if (bytes > resourceBudget - allocated_)
         return D3DERR_OUTOFVIDEOMEMORY;
     auto hr = device_->CreateDepthStencilSurface(p[2], p[3], D3DFORMAT(p[4]), D3DMULTISAMPLE_TYPE(p[5]), 0,
                                                  p[6] != 0, &z.surface, nullptr);

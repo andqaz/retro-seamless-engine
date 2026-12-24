@@ -5,6 +5,7 @@
  */
 #pragma once
 #include "settings.hpp"
+#include "scene_light.hpp"
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -48,6 +49,31 @@ inline std::vector<Sample> derive(const Image& pixels,unsigned w,unsigned h){
         m={dx*inv,dy*inv,inv,1.f+std::clamp(curve*trust*1.5f,-.13f,0.f),rough,metal};
     }
     return map;
+}
+
+/// Запекает только согласованные склоны до апскейла на рабочем потоке.
+/// Альфа-атласы пропускаются целиком, ровные участки и кромки сохраняют цвет.
+inline void terrain(Image& pixels,unsigned w,unsigned h){
+    if(scene::relief<=0 || w<32 || h<32 ||
+       std::any_of(pixels.begin(),pixels.end(),[](unsigned c){return (c>>24)!=255;}))return;
+    const auto map=derive(pixels,w,h);
+    if(map.empty())return;
+    for(unsigned y=2;y+2<h;++y)for(unsigned x=2;x+2<w;++x){
+        const unsigned i=y*w+x;
+        const auto& m=map[i];
+        const float dx=map[i-1].nx+map[i+1].nx+map[i-w].nx+map[i+w].nx;
+        const float dy=map[i-1].ny+map[i+1].ny+map[i-w].ny+map[i+w].ny;
+        if(dx*m.nx+dy*m.ny<=0)continue;
+        // Сохраняем матовые грунты. Узкая полоса отражения следует наклону металла.
+        if(m.metal<.18f || m.roughness>.69f)continue;
+        const float slope=std::clamp(1.f-2.4f*std::abs(.24f*dy+.08f*dx+.16f),0.f,1.f);
+        const float shine=m.metal*(1.f-m.roughness);
+        const float gain=1.f+scene::relief*slope*slope*shine*.55f;
+        const unsigned c=pixels[i];
+        unsigned result=0xff000000;
+        for(int s:{0,8,16})result|=unsigned((std::min)(255.f,((c>>s)&255)*gain+.5f))<<s;
+        pixels[i]=result;
+    }
 }
 
 /// Переносит мягкий направленный отклик в RGB. Альфа остаётся неизменной.

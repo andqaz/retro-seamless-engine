@@ -6,7 +6,7 @@
         <TextBlock Text="RSE" Style="{StaticResource TitleTextBlockStyle}" HorizontalAlignment="Center"/>
         <TextBlock Text="Retro Seamless Engine" HorizontalAlignment="Center"/>
         <TextBlock Text="Classic games on Windows 11" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-        <TextBlock Text="Version 1.0.5 · x64" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        <TextBlock Text="Version 1.1.0 · x64" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,8">
             <HyperlinkButton Content="Website" NavigateUri="https://andqaz.github.io/retro-seamless-engine/"/>
             <TextBlock Text="·" VerticalAlignment="Center"/>

@@ -4,18 +4,62 @@
  */
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
+#include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
 #include "dashboard.hpp"
+#include "localization.hpp"
 #include <algorithm>
 #include <winrt/Windows.Foundation.Collections.h>
 
 using namespace winrt::Microsoft::UI::Xaml;
 using namespace Controls;
 
+void Dashboard::setupProfileTabs() {
+    auto tabs=root.FindName(L"ProfileTabs").as<SelectorBar>();
+    auto compact=root.FindName(L"CompactTabs").as<ComboBox>();
+    struct Section { const wchar_t* title; const wchar_t* glyph; };
+    constexpr Section sections[]={
+        {L"Screen and FPS",L"\uE7F4"}, {L"Graphics",L"\uE91B"},
+        {L"Light and color",L"\uE706"}, {L"Controls",L"\uE765"},
+        {L"Comparison",L"\uEB9F"}, {L"Profile",L"\uE8B7"}
+    };
+    for(const auto& section:sections){
+        SelectorBarItem tab;
+        FontIcon icon;
+        icon.Glyph(section.glyph);
+        icon.FontSize(16);
+        tab.Icon(icon);
+        tab.Text(rse::i18n::label(section.title));
+        tabs.Items().Append(tab);
+        compact.Items().Append(winrt::box_value(tab.Text()));
+    }
+    compact.SelectedIndex(0);
+    tabs.SelectedItem(tabs.Items().GetAt(0));
+    tabs.SelectionChanged([this](SelectorBar const& bar,auto&&){
+        uint32_t index{};
+        if(bar.Items().IndexOf(bar.SelectedItem(),index))
+            root.FindName(L"CompactTabs").as<ComboBox>().SelectedIndex(index);
+    });
+    // Оба переключателя используют один набор элементов и сохраняют введённые значения.
+    compact.SelectionChanged([this](auto&&,auto&&){
+        const auto index=root.FindName(L"CompactTabs").as<ComboBox>().SelectedIndex();
+        auto bar=root.FindName(L"ProfileTabs").as<SelectorBar>();
+        if(index<0 || unsigned(index)>=bar.Items().Size())return;
+        bar.SelectedItem(bar.Items().GetAt(index));
+        for(unsigned i=0;i<bar.Items().Size();++i){
+            auto section=root.FindName(L"TabPage"+std::to_wstring(i)).as<StackPanel>();
+            section.Visibility(i==unsigned(index)?Visibility::Visible:Visibility::Collapsed);
+        }
+    });
+}
+
 void Dashboard::arrange() {
     auto page=root.FindName(L"Page").as<Grid>();
     const double margin=root.ActualWidth()<641 ? 12 : 24;
     page.Padding({margin,margin,margin,margin});
-    const double width=page.ActualWidth()-2*margin;
+    const double width=(std::min)(page.ActualWidth()-2*margin,root.FindName(L"Profile").as<StackPanel>().MaxWidth());
+    const bool compactTabs=width<780;
+    root.FindName(L"ProfileTabs").as<SelectorBar>().Visibility(compactTabs?Visibility::Collapsed:Visibility::Visible);
+    root.FindName(L"CompactTabs").as<ComboBox>().Visibility(compactTabs?Visibility::Visible:Visibility::Collapsed);
     const auto place=[&](const wchar_t* name,int lastColumn,bool below) {
         auto group=root.FindName(name).as<StackPanel>();
         Grid::SetColumn(group,below?0:lastColumn);

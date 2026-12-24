@@ -4,6 +4,7 @@
  */
 #define NOMINMAX
 #include "library.hpp"
+#include "native_graphics.hpp"
 #include "graphics_presets.hpp"
 #include "gog_quake.hpp"
 #include "geometry_job.hpp"
@@ -25,16 +26,25 @@
 #include <map>
 #include <algorithm>
 #include <cmath>
+#include "local_emperor.hpp"
+#include "updates.hpp"
 using namespace winrt;
 namespace fs=std::filesystem;
 
 namespace {
+/// Определяет движок и для импортированных игр с произвольным ID.
+unsigned char localLights(const Game& game) {
+    const auto engine=rse::native::identify(game);
+    if(game.id==L"generals" || game.id==L"zero" || engine==rse::native::Engine::Generals ||
+       engine==rse::native::Engine::Zero)return 2;
+    return game.id==L"dune" || game.id==L"emperor" || engine==rse::native::Engine::Emperor;
+}
 struct CaseLess {
     bool operator()(const std::wstring &a,const std::wstring &b) const {
         return _wcsicmp(a.c_str(),b.c_str())<0;
     }
 };
-std::vector<wchar_t> environment(const Game &game,const fs::path& modules={},bool nativePose=false,const fs::path& rootPath={}) {
+std::vector<wchar_t> environment(const Game &game,const fs::path& modules={},bool nativePose=false,const fs::path& rootPath={},bool nativeWide=false) {
     std::map<std::wstring,std::wstring,CaseLess> table;
     auto block=GetEnvironmentStringsW();
     if(!block) throw_last_error();
@@ -51,6 +61,7 @@ std::vector<wchar_t> environment(const Game &game,const fs::path& modules={},boo
     table[L"RSE_HUD43"]=game.optimize?L"1":L"0";
     if(game.id==L"quake3" && game.effects && !game.network.join) table[L"RSE_SOFT_SHADOWS"]=L"1";
     else table.erase(L"RSE_SOFT_SHADOWS");
+    table[L"RSE_SHOW_FPS"]=game.showFps?L"1":L"0";
     table[L"RSE_AF"]=std::to_wstring(rse::filters[game.filter]);
     table[L"RSE_MIPS"]=game.smooth?L"1":L"0";
     table[L"RSE_VIEW_WIDTH"]=std::to_wstring(game.viewport().width);
@@ -58,7 +69,11 @@ std::vector<wchar_t> environment(const Game &game,const fs::path& modules={},boo
     const bool internal=game.enhance && !game.windowFilter;
     // Карты материалов обрабатываются на стороне движка даже при захвате окна.
     const bool only=game.quality==rse::Quality::Textures;
-    table[L"RSE_TEXTURES_ONLY"]=game.cleanTextures?L"1":L"0";
+    // Рельеф материала включается независимо от экранного усиления резкости.
+    const bool scene=localLights(game) && game.enhance && !only && !game.network.join && !game.split;
+    table[L"RSE_RTS_LIGHT"]=scene && game.lumen2?std::to_wstring(game.light):L"0";
+    table[L"RSE_RTS_MATERIAL"]=scene && game.textureCNN?std::to_wstring(game.geometry):L"0";
+    table[L"RSE_TEXTURES_ONLY"]=(game.cleanTextures || localLights(game))?L"1":L"0";
     const bool cnn=game.textureCNN && rse::textureAdapter(game);
     table[L"RSE_SURFACE_CNN"]=cnn?L"1":L"0";
     table[L"RSE_UPSCALE"]=cnn || game.reconstruction?L"1":L"0";
@@ -96,7 +111,7 @@ std::vector<wchar_t> environment(const Game &game,const fs::path& modules={},boo
         }
     }
     // Галерея с разделителем должна сохранять чистый вход слева.
-    const bool depth=game.enhance && game.windowFilter && game.lumen2 && game.geometry>0 && game.light>0;
+    const bool depth=!localLights(game) && game.enhance && game.windowFilter && game.lumen2 && game.geometry>0 && game.light>0;
     if((depth || (only && cnn)) && !game.split && !game.network.join &&
        !modules.empty() && (game.id==L"quake3" || game.id==L"emperor" ||
        game.id==L"generals" || game.id==L"zero" || game.id==L"quake" || game.id==L"quake2")) {
@@ -117,6 +132,7 @@ std::vector<wchar_t> environment(const Game &game,const fs::path& modules={},boo
         table.erase(L"RSE_NO_FILM");
     }
     table.erase(L"RSE_CAPTURE");
+    table[L"RSE_EMPEROR_CAMERA"]=nativeWide?L"1":L"0";
     table[L"RSE_WIDE"]=game.optimize ? L"1" : L"0";
     table.erase(L"RSE_TRACE");
     if(game.trace) table[L"RSE_TRACE"]=L"1";
@@ -128,22 +144,7 @@ std::vector<wchar_t> environment(const Game &game,const fs::path& modules={},boo
     data.push_back(0);
     return data;
 }
-void emperorDisplay(unsigned w,unsigned h) {
-    HKEY raw{};
-    check_win32(RegCreateKeyExW(HKEY_CURRENT_USER,
-        LR"(Software\Classes\VirtualStore\MACHINE\SOFTWARE\WOW6432Node\Westwood\Emperor\Options\Graphics)",
-        0,nullptr,0,KEY_SET_VALUE,nullptr,&raw,nullptr));
-    auto write=[&](LPCWSTR key,unsigned n) {
-        const auto text=std::to_wstring(n);
-        auto status=RegSetValueExW(raw,key,0,REG_SZ,reinterpret_cast<const BYTE*>(text.c_str()),
-                                    DWORD((text.size()+1)*sizeof(wchar_t)));
-        if(status!=ERROR_SUCCESS) { RegCloseKey(raw); check_win32(status); }
-    };
-    write(L"ScreenWidth",w);
-    write(L"ScreenHeight",h);
-    write(L"ColorDepth",32);
-    RegCloseKey(raw);
-}
+
 }
 
 rse::Extent Game::viewport() const {
@@ -161,6 +162,24 @@ void GameLibrary::run(unsigned index,bool showcase,bool skipModels) {
     if(running()) throw hresult_error(E_FAIL,L"A game is already running.");
     rse::refreshPreset(games.at(index));
     Game g=games.at(index);
+    const bool separate=rse::localEmperor(g);
+    if((separate || g.id==L"emperor") && g.screenMode==rse::ScreenMode::Fullscreen)
+        g.screenMode=rse::ScreenMode::Borderless;
+    bool nativeWide=false;
+    fs::path localFolder;
+    if(separate){
+        localFolder=rse::emperorData(g,base)/L"emperor";
+        if(!rse::detectInstallation(g.executable).ready() || !rse::sameInstallation(localFolder,g.executable) || !fs::is_regular_file(localFolder/L"Game.exe"))
+            throw hresult_invalid_argument(L"Source changed. Reopen the profile to check the installation.");
+        g.id=L"emperor";
+        g.executable.clear();
+        g.modelQuality=0;
+        const auto view=g.viewport();
+        nativeWide=view.width*3>view.height*4 && view.width<=3840 &&
+            rse::hasEmperorCamera(localFolder/L"Game.exe");
+        g.optimize=!nativeWide;
+        rse::refreshPreset(g);
+    }
     const bool classic=g.enhance && rse::classic::matches(g);
     fs::path classicDir;
     if(classic){
@@ -177,7 +196,7 @@ void GameLibrary::run(unsigned index,bool showcase,bool skipModels) {
     if(requestedMode==rse::ScreenMode::Automatic && rse::supportsBorderless(g) && g.fullscreen(g.viewport()))
         requestedMode=rse::ScreenMode::Borderless;
     auto job=rse::geometry::plan(g,base);
-    const auto dir=classic?classicDir:g.localModels() && job.level?job.dest:base/L"user-data/compat"/g.id;
+    const auto dir=separate?localFolder:classic?classicDir:g.localModels() && job.level?job.dest:base/L"user-data/compat"/g.id;
     if(job.level && !fs::is_regular_file(job.dest/L"rse-ready.txt"))
         throw hresult_invalid_argument(L"Prepare the model copy before launching.");
     const bool studio=job.gold;
@@ -226,9 +245,10 @@ void GameLibrary::run(unsigned index,bool showcase,bool skipModels) {
         active=int(index);
         sessionMode=L"RSE Geometry · Local copy";
         sessionCapture=g.enhance && g.windowFilter;
-        if(sessionCapture)output.start(GetProcessId(process),{g.detail,g.color,g.edges,g.recovery,g.light,g.split,comparisons(index),g.surface,g.glow,g.atmosphere,g.geometry,false,g.reconstruction,g.lumen2});
+        if(sessionCapture)output.start(GetProcessId(process),{g.detail,g.color,g.edges,g.recovery,g.light,g.split,comparisons(index),g.surface,g.glow,g.atmosphere,g.geometry,false,g.reconstruction,g.lumen2,localLights(g)});
         return;
     }
+    if(g.external())rse::native::apply(g,g.steamId?g.executable:g.executable.parent_path());
     if(g.steamId) {
         auto size=rse::controlsDisplay(g)?g.viewport():rse::Extent{};
         rse::steam::launch(g.steamId,g.executable,g.captureFrames(),size.width,size.height,g.fps,showcase,studio,g.effects,requestedMode);
@@ -274,38 +294,30 @@ void GameLibrary::run(unsigned index,bool showcase,bool skipModels) {
     auto exe=dir/L"game.dat";
     const bool sage=g.id==L"generals" || g.id==L"zero";
     rse::GameChanges changes(dir.parent_path(),g.id);
+    rse::native::apply(g,dir);
     rse::deployModules(g.id,paths.modules,dir);
     if(sage) {
-        if(g.id==L"zero") {
-            exe=dir/L"generalszh.exe";
-            wchar_t documents[MAX_PATH]{};
-            check_hresult(SHGetFolderPathW(nullptr,CSIDL_PERSONAL,nullptr,SHGFP_TYPE_CURRENT,documents));
-            auto options=fs::path(documents)/L"Command and Conquer Generals Zero Hour Data/Options.ini";
-            if(!fs::exists(options)) {
-                fs::create_directories(options.parent_path());
-                std::ofstream out(options);
-                out<<"Resolution = "<<width<<" "<<height<<"\nStaticGameLOD = High\nIdealStaticGameLOD = High\n";
-                if(!out) throw hresult_error(E_FAIL,L"Cannot create Zero Hour settings.");
-            }
-        }
+        if(g.id==L"zero")exe=dir/L"generalszh.exe";
         rse::sage::configure(dir,g.id==L"zero",g.effects,width,height);
         args=std::wstring(g.screenMode==rse::ScreenMode::Fullscreen?L"":L"-win ")+L"-nologo -xres "+w+L" -yres "+h;
     } else if(g.id==L"emperor") {
         exe=dir/L"Emperor.exe";
-        if(width>2048 && !g.optimize)
-            throw hresult_error(E_INVALIDARG,L"Enable Wide projection or choose a width up to 2048.");
-        // Игровая логика получает координаты 4:3. Драйвер расширяет только горизонтальный обзор.
-        emperorDisplay(g.optimize ? std::min(width,height*4/3) : width,height);
+        // Размер проверен в native::apply перед записью screenres.ini.
     } else if(g.id==L"quake3") {
         exe=dir/L"quake3.exe";
         double ratio=double(width)/height;
         args=L"+set r_glDriver rsegl +set r_mode -1 +set r_customwidth "+w+L" +set r_customheight "+h+
             L" +set r_customaspect "+std::to_wstring(ratio)+L" +set cg_fov "+
             std::to_wstring(std::atan(.75*ratio)*360/3.141592653589793)+
-            L" +set r_fullscreen "+(native?L"1":L"0")+L" +set r_texturebits 32 +set r_picmip 0 +set com_introplayed 1 +set com_maxfps 250 +set logfile 0";
+            L" +set r_fullscreen "+(native?L"1":L"0")+L" +set r_texturebits 32 +set com_introplayed 1 +set com_maxfps 250 +set logfile 0";
         if(!native) args+=L" +set vid_xpos "+std::to_wstring((GetSystemMetrics(SM_CXSCREEN)-width)/2)+
                           L" +set vid_ypos "+std::to_wstring((GetSystemMetrics(SM_CYSCREEN)-height)/2);
-        if(g.effects) args+=L" +set r_dynamiclight 1 +set r_fastsky 0 +set r_subdivisions 4 +set r_lodbias 0 +set r_vertexLight 0";
+        if(g.effects) args+=L" +set r_dynamiclight 1 +set r_fastsky 0 +set r_vertexLight 0";
+        if(g.engineQuality!=1) {
+            const int bias=g.engineQuality==2?2:g.engineQuality==3?1:0;
+            args+=L" +set r_picmip "+std::to_wstring(bias)+L" +set r_lodbias "+std::to_wstring(bias)+
+                  L" +set r_subdivisions "+std::to_wstring(4<<bias);
+        }
     } else args=rse::engine(g,dir,exe);
     fs::path shadowFolder;
     const auto lighting=rse::bsp::cache(dir,g);
@@ -357,7 +369,7 @@ void GameLibrary::run(unsigned index,bool showcase,bool skipModels) {
     const bool nativePose=!lit.empty() && rse::bsp::selectRenderer(g.id,paths.modules.parent_path()/L"ports",dir,exe,args);
     if(g.id==L"quake" && lighting.version && !nativePose)
         throw hresult_error(E_FAIL,L"Quake: RSE Ironwail / BSP unavailable. Check the RSE installation and id1 files.");
-    auto env=environment(g,paths.modules,nativePose);
+    auto env=environment(g,paths.modules,nativePose,{},nativeWide);
     changes.commit();
     start(index,exe,args,env.data());
     if(nativePose)sessionMode=L"RSE Lumen 2 · BSP + OpenGL";
@@ -419,9 +431,9 @@ void GameLibrary::start(unsigned index,const fs::path& exe,const std::wstring& a
     if(original) return;
     if(sessionCapture) {
         auto view=g.viewport();
-        bool borderless=(g.id==L"doom" || iron || g.id==L"quake2" || g.id==L"quake3") && (g.fullscreen(view) || g.screenMode==rse::ScreenMode::Borderless);
+        bool borderless=(g.id==L"emperor" || g.id==L"doom" || iron || g.id==L"quake2" || g.id==L"quake3") && (g.fullscreen(view) || g.screenMode==rse::ScreenMode::Borderless);
         output.start(pi.dwProcessId,{g.detail,g.color,g.edges,g.recovery,g.light,g.split,comparisons(index),
-                     g.surface,g.glow,g.atmosphere,g.geometry,borderless,g.reconstruction,g.lumen2});
+                     g.surface,g.glow,g.atmosphere,g.geometry,borderless,g.reconstruction,g.lumen2,localLights(g)});
     }
     if(!g.steamId && g.layout().modern && (!g.shooter() || g.layout().controller))
         camera.start(exe,g.layout(),g.shooter(),g.external());
@@ -443,11 +455,13 @@ bool GameLibrary::findGameWindow() {
     if(game.gogId==1441704824u)folder=game.executable.parent_path();
     auto job=rse::geometry::plan(game,base);
     if(!originalMesh && (game.steamId || game.id==L"emperor") && job.level && !job.gold && !job.sourceEngine)folder=job.dest;
+    const bool local=rse::localEmperor(game);
+    if(local)folder=sessionMode==L"Original executable"?game.executable.parent_path():rse::emperorData(game,base)/L"emperor";
     auto prefix=folder.lexically_normal().wstring()+L"\\";
     // Игра может загрузиться за лаунчером. Проверяем путь и принадлежность окна,
     // чтобы не привязать сеанс к клиенту Steam или к окну самого RSE.
     const auto expected=game.steamId?fs::path{}:folder.lexically_normal()/
-        (game.gogId==1441704824u?L"quake2.exe":game.id==L"emperor"?L"Game.exe":L"DUNE2000.DAT");
+        (game.gogId==1441704824u?L"quake2.exe":(local || game.id==L"emperor")?L"Game.exe":L"DUNE2000.DAT");
     struct Candidate {
         const std::wstring& prefix;
         const fs::path& expected;
@@ -492,6 +506,6 @@ bool GameLibrary::findGameWindow() {
     }
     process=match.handle;
     if(sessionCapture)
-        output.start(pid,{game.detail,game.color,game.edges,game.recovery,game.light,game.split,comparisons(unsigned(active)),game.surface,game.glow,game.atmosphere,game.geometry,false,game.reconstruction,game.lumen2});
+        output.start(pid,{game.detail,game.color,game.edges,game.recovery,game.light,game.split,comparisons(unsigned(active)),game.surface,game.glow,game.atmosphere,game.geometry,local && game.screenMode==rse::ScreenMode::Borderless,game.reconstruction,game.lumen2,localLights(game)});
     return true;
 }

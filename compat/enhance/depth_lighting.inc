@@ -14,6 +14,10 @@ float lightOcclusion(vec2 uv,vec2 ray,float z,float tilt,float softness){
     float c=localBlocker(uv,ray*5.6,z,tilt*5.6);
     float core=max(a,max(.91*b,.68*c));
     float penumbra=.45*a+.36*b+.19*c;
+#ifdef RSE_DEPTH9
+    // Изолированный дальний отсчёт не должен копировать силуэт.
+    core=min(core,.26*core+.74*(min(a,b)+min(b,c)));
+#endif
     return min(1.0,core*(1.0-softness)+penumbra*softness+.13*min(a+b,b+c));
 }
 #endif
@@ -56,7 +60,15 @@ vec4 depthLighting(vec2 uv) {
     vec3 visible=front*(1.0-shadow)+back*(1.0-reverseShadow);
     vec3 gain=fill*visible+.30*facing*(front*(1.0-shadow)-back*(1.0-reverseShadow));
     gain+=.23*(visible-luma(visible))-.46*(front*shadow+back*reverseShadow);
+#ifdef RSE_DEPTH9
+    // В стратегии граница крыши не является контактом с землёй.
+    // Учитываем согласованные пробы и подавляем двусторонний ореол.
+    float direction=abs(luma(front)-luma(back))/(.03+luma(front)+luma(back));
+    gain+=.46*(front*shadow+back*reverseShadow)*(1.-direction);
+    gain-=.026*clamp(contact-1.,0.,1.);
+#else
     gain-=.105*min(contact,1.5);
+#endif
     float strength=min(1.0,scale.z*2.8);
     raw.rgb+=raw.rgb*weight*clamp(gain,-.39,.49)*strength;
     raw.rgb=finishLight(raw.rgb,strength*weight);

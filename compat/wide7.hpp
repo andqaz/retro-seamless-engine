@@ -26,7 +26,13 @@ public:
     /// Меняет только копию пакета. Клиентские массивы программы остаются неизменными.
     void adjust(std::span<unsigned> p) {
         if (logical==physical || p.empty()) return;
-        if(p[0]==RD_VIEWPORT && p.size()==7) {
+        if(p[0]==RD_CLEAR && p.size()>=9) {
+            // Глубина вне логического экрана также должна очищаться каждый кадр.
+            for(size_t i=5;i+3<p.size();i+=4){
+                if(!p[i] && p[i+2]==logical)p[i+2]=physical;
+                else {p[i]+=inset();p[i+2]+=inset();}
+            }
+        } else if(p[0]==RD_VIEWPORT && p.size()==7) {
             if(!p[1] && p[3]==logical) p[3]=physical;
             else p[1]+=inset();
         } else if(p[0]==RD_TRANSFORM && p.size()==18 && p[1]==D3DTS_PROJECTION) {

@@ -4,6 +4,10 @@
  * учитывает и поверхность экрана, и прикреплённые текстуры и буферы.
  */
 #include "yuv_overlay.hpp"
+#ifdef RSE_WIN32_LAYER
+#include "../../compat/enhance/async_scale7.hpp"
+#include "mip_transfer.hpp"
+#endif
 
 namespace rse7 {
 Surface *surfaces[textureSlots];
@@ -207,10 +211,42 @@ HRESULT bind(Device *d, DWORD stage, Surface *s) {
         s->resident = true;
         s->dirty = false;
     }
+#ifdef RSE_WIN32_LAYER
+    if(s && stage==0 && !s->scaledTexture && rse::enhance::textureCache() && rse::enhance::upscaleEnabled()){
+        const auto alpha=s->format.dwRGBAlphaBitMask;
+        const unsigned format=s->format.dwRGBBitCount==32?(alpha?21u:22u):(alpha?25u:23u);
+        if(auto* task=scaling::poll(*s,format)){
+            if(SUCCEEDED(send(RD_FREE,s->handle))){
+                s->resident=false;
+                auto upload=transferMip(s->handle,s->width*4,s->height*4,1,0,format,
+                    task->result.data(),s->width*4*(format==23?2:4),s->height*4,s->resident);
+                if(SUCCEEDED(upload))s->scaledTexture=true;
+                else {
+                    if(s->resident){
+                        auto release=send(RD_FREE,s->handle);
+                        if(FAILED(release))return release;
+                        s->resident=false;
+                    }
+                    const auto restore=uploadTexture(d,s,format);
+                    if(FAILED(restore))return restore;
+                }
+            }
+        }
+    }
+#endif
     auto hr = send(RD_TEXTURE, stage, s ? s->handle : 0);
     if (SUCCEEDED(hr)) {
         if (s)
             ++s->refs;
+#ifdef RSE_WIN32_LAYER
+        // Успешная загрузка ещё не означает, что материал дошёл до стадии текстурирования.
+        if(s && s->scaledTexture && stage==0) {
+            static thread_local unsigned bindings{};
+            ++bindings;
+            if((bindings&(bindings-1))==0)
+                rse::mode("Bound4D7",s->width*4,s->height*4,hr);
+        }
+#endif
         drop(d->textures[stage]);
         d->textures[stage] = s;
     }

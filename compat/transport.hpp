@@ -9,6 +9,8 @@
 void nativePacket(unsigned *packet);
 /// Запоминает окно DirectDraw для вывода в естественном разрешении.
 void nativeWindow(void *handle);
+/// Возвращает логический режим DirectDraw с учётом широкого проецирования HAL.
+void nativeDisplayMode(unsigned& w,unsigned& h);
 #define __outbyte(port, op) ((void)(port), (void)(op))
 #define __inbyte(port) ((void)(port), 0)
 #define __indword(port) RGL_MAGIC

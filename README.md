@@ -1,12 +1,20 @@
 # Retro Seamless Engine
 
-**RSE 1.0.5 · Windows 11 x64 · Free for personal use**
+**RSE 1.1.0 · Windows 11 x64 · Free for personal use**
 
 [Interactive Half-Life comparison](https://andqaz.github.io/retro-seamless-engine/) · [Technical wiki](https://github.com/andqaz/retro-seamless-engine/wiki) · [License](LICENSE)
 
 Use a game you already own. RSE keeps a per-game profile for rendering, display modes, controls, camera and frame pacing. The WinUI 3 launcher selects a route based on the executable and the features the renderer exposes. A local EXE does not automatically gain every engine-specific feature.
 
-## Clear in RSE 1.0.5
+## What's new in 1.1.0
+
+- Browse your games by cover on Home. Combine local, Steam and GOG filters and keep your preferred sort order between launches.
+- Import games on a dedicated page. Pick the cover and banner independently from Steam, GOG, Wikipedia or local files.
+- Find settings by tab, scroll through all control bindings on one page and toggle the FPS counter for each game.
+- Use widescreen camera, sidebar and cursor corrections in supported builds of Emperor: Battle for Dune.
+- On supported strategy renderers, RSE estimates local light from visible headlights, fires and flashes. The result depends on the scene and graphics profile.
+
+## Clear profiles
 
 Clear is for scenes where sharpening makes a wall look gritty or adds a bright outline to a sleeve. It reduces texture noise while keeping the lighting and texture upscaling available for your game.
 
@@ -61,9 +69,9 @@ Look at the guard’s uniform, the scientist’s cheek, then the shadows below t
 
 ## Download for Windows 11 x64
 
-[Installer](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.5/RSE-1.0.5-Setup-x64.exe) · [Portable ZIP](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.5/RSE-1.0.5-win-x64.zip) · [SHA-256 checksums](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.5/SHA256SUMS.txt)
+[Installer](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.1.0/RSE-1.1.0-Setup-x64.exe) · [Portable ZIP](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.1.0/RSE-1.1.0-win-x64.zip) · [SHA-256 checksums](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.1.0/SHA256SUMS.txt)
 
-**Already using 1.0.0?** Install 1.0.5 once or extract the ZIP over your portable copy with RSE closed. Starting with 1.0.1, open **Settings → Updates** to check manually or turn off automatic updates. RSE checks GitHub at startup and every six hours, verifies the signed release manifest and installer, and installs the update on exit when no game is running. Portable copies stay portable.
+**Already using 1.0.0?** Install 1.1.0 once or extract the ZIP over your portable copy with RSE closed. Starting with 1.0.1, open **Settings → Updates** to check manually or turn off automatic updates. RSE checks GitHub at startup and every six hours, verifies the signed release manifest and installer, and installs the update on exit when no game is running. Portable copies stay portable.
 
 Both editions include the local Windows App Runtime, Visual C++ runtime and SDL3. The installer runs per user and preserves user-data on uninstall. For the portable edition, extract the entire folder before launch. The binaries are unsigned. Supply your own games, drivers and any game-specific prerequisites.
 

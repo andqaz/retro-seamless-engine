@@ -20,7 +20,7 @@ HRESULT RseD3d::shape(std::span<const unsigned> data) {
         rse_texture::Layout layout{};
         if (!levels || !layout.shape(w, h, d, levels, fmt, cube))
             return D3DERR_INVALIDCALL;
-        if (layout.bytes > VbeDisplay::adapterBytes - allocated_)
+        if (layout.bytes > resourceBudget - allocated_)
             return D3DERR_OUTOFVIDEOMEMORY;
         auto hr = cube ? device_->CreateCubeTexture(w, levels, D3DUSAGE_DYNAMIC, fmt, D3DPOOL_DEFAULT,
                                                     &s.cube, nullptr)

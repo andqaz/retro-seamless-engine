@@ -37,6 +37,7 @@ class Cache8 {
             if(!enhance::upscaleEnabled()){
                 chain.erase(chain.begin(),chain.begin()+2);
             }else{
+                maps::terrain(chain[2],job.w,job.h);
                 chain[1]=pixel::expand(chain[2],job.w,job.h);
                 chain[0]=scale4::expand(chain[2],job.w,job.h,true,false,enhance::surfaceCNN(),enhance::texturesOnly);
                 unsigned w=job.w,h=job.h;

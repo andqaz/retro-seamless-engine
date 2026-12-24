@@ -5,11 +5,12 @@
 #pragma once
 #include "library.hpp"
 #include "classic_quake.hpp"
+#include "local_emperor.hpp"
 
 namespace rse {
 /// Игры с нативным перехватом текстур в модулях RSE.
 inline bool textureAdapter(const Game& game) {
-    return classic::matches(game) || game.layer() || game.id==L"quake" || game.id==L"quake2";
+    return localEmperor(game) || classic::matches(game) || game.layer() || game.id==L"quake" || game.id==L"quake2";
 }
 
 /// Для фильтра готового кадра исходные текстуры недоступны.
@@ -62,7 +63,7 @@ inline VisualSettings presetFor(const Game& game,Quality level) {
     const bool high=maximum || level==Quality::High;
     const bool sprites=game.id==L"cnc" || game.id==L"dune" ||
         game.steamId==2229850 || game.steamId==2229880;
-    const bool engine=game.shooter() || game.layer() || classic::matches(game);
+    const bool engine=localEmperor(game) || game.shooter() || game.layer() || classic::matches(game);
     if(engine) {
         settings.smooth=true;
         settings.filter=maximum?4:high?3:2;

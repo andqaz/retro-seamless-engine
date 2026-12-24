@@ -8,23 +8,59 @@
 #include "settings.hpp"
 #include "../frame_clock.hpp"
 namespace rse::maps {
+/// Обновляет изменяемую карту без повторного вывода сети на каждом кадре.
+/// Интерполяция по центрам пикселей сохраняет размер уже созданного ресурса HAL.
+inline Image linear4(const Image& src,unsigned w,unsigned h){
+    Image rows(w*h*4),out(w*h*16);
+    auto blend=[](unsigned a,unsigned b,unsigned t){
+        constexpr unsigned mask=0x00ff00ff;
+        auto pair=[t](unsigned x,unsigned y){
+            return (((x&mask)*(8-t)+(y&mask)*t+0x00040004)>>3)&mask;
+        };
+        return pair(a,b)|(pair(a>>8,b>>8)<<8);
+    };
+    for(unsigned x=0;x<w*4;++x){
+        unsigned u=x*2+5,l=u<8?0:u/8-1,r=(u/8<w?u/8:w-1);
+        for(unsigned y=0;y<h;++y)
+            rows[y*w*4+x]=blend(src[y*w+l],src[y*w+r],u%8);
+    }
+    for(unsigned y=0;y<h*4;++y){
+        unsigned v=y*2+5,a=v<8?0:v/8-1,b=(v/8<h?v/8:h-1);
+        for(unsigned x=0;x<w*4;++x)
+            out[y*w*4+x]=blend(rows[a*w*4+x],rows[b*w*4+x],v%8);
+    }
+    return out;
+}
 /// Возвращает true только при готовности полной копии для transferMip.
-inline bool prepare7(std::vector<BYTE>& dst,const BYTE* src,unsigned w,unsigned h,unsigned pitch,unsigned format,bool super=false){
-    if(!enhance::textureCache() || !src || w<16 || h<16 || w>512 || h>512 ||
+inline bool prepare7(std::vector<BYTE>& dst,const BYTE* src,unsigned w,unsigned h,unsigned pitch,unsigned format,bool super=false,bool resident=false){
+    if((!super && enhance::texturesOnly) || !enhance::textureCache() || !src || w<16 || h<16 || w>512 || h>512 ||
        (w&(w-1)) || (h&(h-1)) || format<21 || format>26 || format==24)return false;
     unsigned bytes=format<=22?4:2;
     if(pitch<w*bytes || pitch>4096)return false;
     try{
         // Повторные передачи небольших тайлов встречаются и внутри кадра.
         // Сравнение всех байтов исключает возврат старой версии после записи.
-        struct Tile { std::vector<BYTE> source,result; unsigned width{},height{},format{}; bool scaled{}; };
-        static thread_local Tile cache[64];
+        struct Tile { std::vector<BYTE> source,result; unsigned width{},height{},format{};  };
+        static thread_local Tile cache[64],large[12];
+        static thread_local unsigned next{};
         unsigned length=pitch*h;
-        auto& tile=cache[(reinterpret_cast<size_t>(src)>>6)%64];
-        const bool reusable=length<=65536;
-        if(reusable && tile.scaled==super && tile.width==w && tile.height==h && tile.format==format &&
-           tile.source.size()==length && !std::memcmp(src,tile.source.data(),length)){
-            dst=tile.result;
+        const bool reusable=super ? length<=262144 : length<=65536;
+        auto* slot=&cache[(reinterpret_cast<size_t>(src)>>6)%64];
+        // Адреса DirectDraw выровнены по страницам и часто переиспользуются.
+        // Для увеличенных карт сравниваем содержимое в пределах отдельного бюджета.
+        if(super){
+            slot=&large[next%12];
+            for(auto& item:large){
+                if(item.width==w && item.height==h && item.format==format &&
+                   item.source.size()==length && !std::memcmp(src,item.source.data(),length)){
+                    dst=item.result;
+                    return true;
+                }
+            }
+            if(reusable && !resident)++next;
+        }else if(reusable && slot->width==w && slot->height==h && slot->format==format &&
+                 slot->source.size()==length && !std::memcmp(src,slot->source.data(),length)){
+            dst=slot->result;
             return true;
         }
         dst.assign(src,src+length);
@@ -41,7 +77,8 @@ inline bool prepare7(std::vector<BYTE>& dst,const BYTE* src,unsigned w,unsigned 
         }
         const unsigned sourceWidth=w,sourceHeight=h;
         if(super){
-            image=scale4::expand(image,w,h,true,false,enhance::surfaceCNN(),enhance::texturesOnly);
+            if(!resident)terrain(image,w,h);
+            image=resident ? linear4(image,w,h) : scale4::expand(image,w,h,true,false,enhance::surfaceCNN(),enhance::texturesOnly);
             if(image.empty())return false;
             w*=4; h*=4; pitch=w*bytes;
             dst.resize(pitch*h);
@@ -56,15 +93,14 @@ inline bool prepare7(std::vector<BYTE>& dst,const BYTE* src,unsigned w,unsigned 
                 (((((c>>8)&255)*green+127)/255)<<b)|(((c&255)*mask+127)/255);
             std::memcpy(ptr,&raw,format==22?3:bytes);
         }
-        if(reusable){
+        if(reusable && !(super && resident)){
             Tile replacement;
             replacement.source.assign(src,src+length);
             replacement.result=dst;
-            replacement.scaled=super;
             replacement.width=sourceWidth;
             replacement.height=sourceHeight;
             replacement.format=format;
-            tile=std::move(replacement);
+            *slot=std::move(replacement);
         }
         static thread_local unsigned count{};
         ++count;

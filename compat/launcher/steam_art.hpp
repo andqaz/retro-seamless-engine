@@ -10,9 +10,10 @@ namespace rse::art {
 /// Загружает ограниченный по размеру ответ HTTPS без cookies и перенаправлений.
 mesh::Bytes get(const wchar_t* host,const std::wstring& path,size_t limit);
 /// Запись магазина без локальных путей и сведений об аккаунте.
-struct Match { unsigned id; std::wstring title; };
+enum class Catalog { Steam, Gog, Wikipedia };
+struct Match { unsigned id; std::wstring title; Catalog source{Catalog::Steam}; };
 /// Одно или два доступных изображения выбранной игры.
-struct Pictures { mesh::Bytes cover,banner,icon; };
+struct Pictures { mesh::Bytes cover,banner,icon; std::wstring story; };
 /// Возвращает до 12 совпадений. Ошибки сети передаются вызывающему коду.
 std::vector<Match> search(const std::wstring& title);
 /// Получает краткое описание приложения. Вызывать вне потока интерфейса.

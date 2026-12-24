@@ -40,30 +40,34 @@ int pattern() {
     DwmFlush();
     auto overlay=FindWindowW(L"STATIC",L"RSE Enhance");
     bool focused=GetForegroundWindow()==window && WindowFromPoint({270,300})==window;
-    int left=-1,right=-1;
+    // В SDR на нейтральном сером текущий проход даёт 105. Проверяем
+    // фактический вывод DWM до, во время и после смены фокуса.
+    auto checkOutput=[](int x,int y) {
+        DwmFlush();
+        auto dc=GetDC(nullptr);
+        auto memory=CreateCompatibleDC(dc);
+        auto bitmap=CreateCompatibleBitmap(dc,241,1);
+        auto previous=SelectObject(memory,bitmap);
+        bool ok=BitBlt(memory,0,0,241,1,dc,x,y,SRCCOPY|CAPTUREBLT) &&
+            abs(int(GetRValue(GetPixel(memory,0,0)))-100)<=2 &&
+            abs(int(GetRValue(GetPixel(memory,240,0)))-105)<=2;
+        SelectObject(memory,previous);
+        DeleteObject(bitmap);
+        DeleteDC(memory);
+        ReleaseDC(nullptr,dc);
+        return ok;
+    };
+    bool initialOutput=false;
     for(int i=0;i<35 && focused && overlay && IsWindowVisible(overlay);++i) {
         // Продолжаем менять источник, пока DWM выводит первый композит.
         auto source=GetDC(window);
         SetPixel(source,5,5,RGB(240-i,0,0));
         ReleaseDC(window,source);
         pump();
-        DwmFlush();
-        auto screen=GetDC(nullptr);
-        // GetPixel у экранного DC может пропустить окна WS_EX_LAYERED.
-        auto sample=CreateCompatibleDC(screen);
-        auto pixels=CreateCompatibleBitmap(screen,241,1);
-        auto old=SelectObject(sample,pixels);
-        if(BitBlt(sample,0,0,241,1,screen,270,300,SRCCOPY|CAPTUREBLT)) {
-            left=GetRValue(GetPixel(sample,0,0));
-            right=GetRValue(GetPixel(sample,240,0));
-        }
-        SelectObject(sample,old);
-        DeleteObject(pixels);
-        DeleteDC(sample);
-        ReleaseDC(nullptr,screen);
-        if(left==100 && right>120) break;
+        initialOutput=checkOutput(270,300);
+        if(initialOutput)break;
     }
-    wprintf(L"%s left=%d right=%d focus=%d\n",effect.status().c_str(),left,right,focused);
+    wprintf(L"%s split=%d focus=%d\n",effect.status().c_str(),initialOutput,focused);
     SetWindowPos(window,nullptr,210,190,0,0,SWP_NOSIZE|SWP_NOZORDER);
     RECT moved{};
     for(int i=0;i<12;++i) {
@@ -76,8 +80,15 @@ int pattern() {
     auto other=CreateWindowExW(WS_EX_TOOLWINDOW,L"STATIC",L"RSE focus test",WS_POPUP|WS_VISIBLE,
         150,150,100,100,nullptr,nullptr,GetModuleHandle(nullptr),nullptr);
     SetForegroundWindow(other);
-    for(int i=0;i<80 && IsWindow(overlay);++i) pump();
-    bool suspended=other && GetForegroundWindow()==other && !IsWindow(overlay);
+    const auto initial=effect.frames.load();
+    for(int i=0;i<50;++i) {
+        pump();
+        auto dc=GetDC(window);
+        SetPixel(dc,5,5,RGB(i,100,0));
+        ReleaseDC(window,dc);
+    }
+    bool retained=other && GetForegroundWindow()==other && IsWindowVisible(overlay) &&
+        GetWindow(overlay,GW_OWNER)==window && effect.frames>initial && checkOutput(330,340);
     SetForegroundWindow(window);
     DestroyWindow(other);
     auto prior=effect.frames.load();
@@ -87,16 +98,15 @@ int pattern() {
         SetPixel(dc,5,5,RGB(i,0,0));
         ReleaseDC(window,dc);
     }
-    overlay=FindWindowW(L"STATIC",L"RSE Enhance");
-    bool resumed=overlay && IsWindowVisible(overlay) && effect.frames>=prior+5;
-    wprintf(L"focus suspended=%d resumed=%d\n",suspended,resumed);
+    bool resumed=GetForegroundWindow()==window && IsWindowVisible(overlay) && effect.frames>=prior+5 && checkOutput(330,340);
+    wprintf(L"focus retained=%d resumed=%d\n",retained,resumed);
     ShowWindow(window,SW_HIDE);
     for(int i=0;i<40 && IsWindow(overlay);++i) pump();
     bool released=overlay && !IsWindow(overlay);
     effect.stop();
     wprintf(L"followed=%d released=%d frames=%u\n",followed,released,effect.frames.load());
     DestroyWindow(window);
-    return suspended && resumed && focused && followed && released && effect.frames>=15 && abs(left-100)<3 && right>left+20?0:1;
+    return retained && resumed && focused && followed && released && effect.frames>=15 && initialOutput?0:1;
 }
 }
 
@@ -109,7 +119,9 @@ int wmain(int argc,wchar_t** argv) try {
         auto& g=library.games[i];
         if(g.id!=argv[1]) continue;
         const bool startup=argc==3 && std::wstring_view(argv[2])==L"--startup";
-        const bool live=startup || (argc==3 && std::wstring_view(argv[2])==L"--profile");
+        const bool fpsTest=argc==3 && std::wstring_view(argv[2])==L"--fps";
+        if(fpsTest)g.showFps=true;
+        const bool live=startup || fpsTest || (argc==3 && std::wstring_view(argv[2])==L"--profile");
         if(!live) {
         g.windowFilter=g.enhance=true;
         g.split=false;
@@ -142,7 +154,7 @@ int wmain(int argc,wchar_t** argv) try {
         auto start=GetTickCount64();
         unsigned long long elapsed=0;
         const bool strategy=g.id==L"generals" || g.id==L"zero";
-        const auto captureSecond=live?(strategy?17ULL:8ULL):strategy?31ULL:g.id==L"emperor"?22ULL:g.id==L"dune"?18ULL:10ULL;
+        const auto captureSecond=fpsTest?42ULL:live?(strategy?17ULL:8ULL):strategy?31ULL:g.id==L"emperor"?22ULL:g.id==L"dune"?18ULL:10ULL;
         bool requested=false;
         while(library.running() && GetTickCount64()-start<(captureSecond+5)*1000) {
             pump();
@@ -153,7 +165,16 @@ int wmain(int argc,wchar_t** argv) try {
                 requested=true;
             }
             if(startup && second!=elapsed) requested=false;
-            if(!startup && second>=captureSecond && !requested && library.output.frames>10) {
+            if(fpsTest && second!=elapsed) {
+                HWND game=GetForegroundWindow();
+                DWORD owner{};
+                GetWindowThreadProcessId(game,&owner);
+                wchar_t label[64]{};
+                GetWindowTextW(FindWindowW(L"RSE.FrameRate",nullptr),label,64);
+                wprintf(L"pid=%lu active=%lu badge=%ls\n",library.gamePid(),owner,label);
+                fflush(stdout);
+            }
+            if(!fpsTest && !startup && second>=captureSecond && !requested && library.output.frames>10) {
                 library.output.requestPair();
                 requested=true;
             }
@@ -170,6 +191,7 @@ int wmain(int argc,wchar_t** argv) try {
             wprintf(L"Captured %d x %d, requested %d x %d\n",w,h,target.width,target.height);
             if(w!=target.width || h!=target.height || library.output.saved<3) return 1;
         }
+        if(fpsTest)return library.output.frames>=30?0:1;
         return library.output.frames>=30 && library.output.saved?0:1;
     }
     return 2;

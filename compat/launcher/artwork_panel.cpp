@@ -4,6 +4,7 @@
  */
 #define NOMINMAX
 #include "gog_art.hpp"
+#include "catalog_art.hpp"
 #include <windows.h>
 #undef GetCurrentTime
 #include <shlwapi.h>
@@ -27,12 +28,23 @@ using namespace rse::art;
 using rse::i18n::label;
 
 namespace {
+struct ArtSlot {
+    ComboBox list{nullptr};
+    Image image{nullptr};
+    TextBlock hint{nullptr};
+    std::wstring title,story;
+    rse::mesh::Bytes bytes;
+    std::shared_future<Pictures> pending;
+    int first{1};
+};
 struct SearchState {
     std::wstring key;
     std::vector<Match> rows;
-    Pictures pictures;
+    ArtSlot slots[2];
+    bool syncing{};
+    std::wstring saved[2];
     std::future<std::vector<Match>> lookup;
-    std::future<Pictures> download;
+    std::map<size_t,std::shared_future<Pictures>> requests;
     bool searched{};
 };
 
@@ -62,7 +74,7 @@ void preview(Image image,const rse::mesh::Bytes& data) {
 }
 }
 
-void Dashboard::setupArtworkSearch() {
+void Dashboard::setupArtworkSearch(HWND owner) {
     struct GogQueue {
         std::future<bool> work;
         std::map<std::pair<unsigned,bool>,std::chrono::steady_clock::time_point> retry;
@@ -112,96 +124,214 @@ void Dashboard::setupArtworkSearch() {
     });
     auto state=std::make_shared<SearchState>();
     auto query=root.FindName(L"ArtQuery").as<TextBox>();
-    auto list=root.FindName(L"ArtResults").as<ComboBox>();
     auto status=root.FindName(L"ArtStatus").as<TextBlock>();
-    auto panel=root.FindName(L"ArtPreview").as<Grid>();
+    status.RegisterPropertyChangedCallback(TextBlock::TextProperty(),[](auto const& sender,auto const&){
+        auto text=sender.template as<TextBlock>();
+        text.Visibility(text.Text().empty()?Visibility::Collapsed:Visibility::Visible);
+    });
+    status.Visibility(Visibility::Collapsed);
     auto apply=root.FindName(L"ArtApply").as<Button>();
-    auto group=root.FindName(L"ProfileGroup").as<Expander>();
+    auto story=root.FindName(L"ArtStory").as<CheckBox>();
+    auto group=root.FindName(L"TabPage5").as<StackPanel>();
     auto key=[this] {
         return library.comparisons(selected).wstring()+L"|"+library.games.at(selected).name;
     };
-    auto hide=[panel,apply] {
-        panel.Visibility(Visibility::Collapsed);
-        apply.Visibility(Visibility::Collapsed);
+    auto current=[this,state,key] {return selected<library.games.size() && state->key==key();};
+    auto update=[state,apply,story] {
+        auto& cover=state->slots[0];
+        auto& banner=state->slots[1];
+        bool dirty=!cover.bytes.empty() || !banner.bytes.empty();
+        apply.IsEnabled(dirty && !cover.pending.valid() && !banner.pending.valid());
+        const auto& text=cover.story.empty()?banner.story:cover.story;
+        story.Visibility(text.empty()?Visibility::Collapsed:Visibility::Visible);
+        ToolTipService::SetToolTip(story,box_value(hstring(text)));
+        if(text.empty())story.IsChecked(false);
     };
-    auto search=[state,query,list,status,hide] {
+    auto restore=[this,state](int index){
+        auto& slot=state->slots[index];
+        slot.pending={};
+        slot.bytes.clear();
+        slot.title.clear();
+        slot.story.clear();
+        slot.image.Source(nullptr);
+        auto path=library.artwork(selected,index==1);
+        if(!path.empty()){
+            Media::Imaging::BitmapImage bitmap;
+            bitmap.DecodePixelHeight(240);
+            bitmap.UriSource(Windows::Foundation::Uri(L"file:///"+path.generic_wstring()));
+            slot.image.Source(bitmap);
+        }
+        slot.hint.Text(path.empty()?label(L"No image"):L"");
+    };
+    // Сохраняем подготовленную картинку при повторном поиске по другому названию.
+    auto populate=[state](int index){
+        auto& slot=state->slots[index];
+        state->syncing=true;
+        auto items=slot.list.Items();
+        items.Clear();
+        items.Append(box_value(hstring(label(L"Current image"))));
+        if(!slot.bytes.empty())items.Append(box_value(hstring(slot.title)));
+        slot.first=int(items.Size());
+        for(auto& item:state->rows)
+            items.Append(box_value(hstring(std::wstring(catalogName(item.source))+L"  ·  "+item.title)));
+        slot.list.SelectedIndex(slot.first-1);
+        state->syncing=false;
+    };
+    auto search=[state,query,status,populate,update,current,restore] {
+        if(!current())return;
         std::wstring title(query.Text());
         if(title.find_first_not_of(L" \t")==std::wstring::npos)return;
         state->searched=true;
-        state->download={};
-        hide();
-        list.Items().Clear();
-        list.Visibility(Visibility::Collapsed);
-        status.Text(label(L"Searching Steam…"));
-        state->lookup=background([title]{return rse::art::search(title);});
+        state->rows.clear();
+        state->requests.clear();
+        for(int i=0;i<2;++i){
+            auto& part=state->slots[i];
+            if(part.pending.valid()){
+                part.pending={};
+                if(part.bytes.empty())restore(i);
+                else{preview(part.image,part.bytes);part.hint.Text(L"");}
+            }
+            populate(i);
+        }
+        update();
+        status.Text(label(L"Searching catalogs…"));
+        state->lookup=background([title]{return searchCatalogs(title);});
     };
     root.FindName(L"ArtSearch").as<Button>().Click([search](auto&&,auto&&){search();});
-    list.SelectionChanged([=](auto&&,auto&&) {
-        auto i=size_t(list.SelectedIndex());
-        if(i>=state->rows.size())return;
-        hide();
-        status.Text(label(L"Searching Steam…"));
-        state->download=background([id=state->rows[i].id]{return download(id);});
-    });
-    auto save=[this,state,status,key,hide] {
-        if(selected>=library.games.size() || state->key!=key())return;
+    for(int i=0;i<2;++i){
+        auto& slot=state->slots[i];
+        slot.list=root.FindName(i?L"BannerSource":L"ArtResults").as<ComboBox>();
+        slot.image=root.FindName(i?L"ArtHero":L"ArtPoster").as<Image>();
+        slot.hint=root.FindName(i?L"BannerHint":L"CoverHint").as<TextBlock>();
+        slot.list.SelectionChanged([=,this](auto&&,auto&&){
+            if(state->syncing || !current())return;
+            auto& part=state->slots[i];
+            int n=part.list.SelectedIndex();
+            if(n<0)return;
+            status.Text(L"");
+            story.IsChecked(false);
+            if(n==0){
+                restore(i);
+                if(part.first>1)populate(i);
+            }else if(n>=part.first){
+                auto row=size_t(n-part.first);
+                if(row>=state->rows.size())return;
+                auto& request=state->requests[row];
+                if(!request.valid())request=background([item=state->rows[row],base=library.base,lang=rse::i18n::languageCode()]{
+                    return catalogPictures(item,base,lang);
+                }).share();
+                part.pending=request;
+                part.image.Source(nullptr);
+                part.hint.Text(label(L"Searching catalogs…"));
+            }else{
+                part.pending={};
+                preview(part.image,part.bytes);
+                part.hint.Text(L"");
+            }
+            update();
+        });
+        root.FindName(i?L"ChooseBanner":L"ChooseCover").as<Button>().Click([=](auto&&,auto&&){
+            if(!current())return;
+            try{
+                auto file=chooseArtFile(owner,i==1);
+                if(file.empty() || !current())return;
+                auto bytes=rse::profiles::image(file);
+                auto& part=state->slots[i];
+                preview(part.image,bytes);
+                part.pending={};
+                part.bytes=std::move(bytes);
+                part.title=file.filename().wstring();
+                part.story.clear();
+                part.hint.Text(L"");
+                status.Text(L"");
+                populate(i);
+                update();
+            }catch(...){status.Text(label(L"Check the file format, size and permissions."));}
+        });
+    }
+    auto reset=[this,state,restore,populate,update,status,story]{
+        auto& game=library.games.at(selected);
+        state->saved[0]=game.coverFile;
+        state->saved[1]=game.bannerFile;
+        for(int i=0;i<2;++i){restore(i);populate(i);}
+        story.IsChecked(false);
+        status.Text(L"");
+        update();
+    };
+    apply.Click([=,this](auto&&,auto&&){
+        if(!current() || !apply.IsEnabled())return;
         auto& game=library.games[selected];
-        auto cover=game.coverFile,banner=game.bannerFile;
-        try {
+        auto cover=game.coverFile,banner=game.bannerFile,oldStory=game.artStory;
+        try{
             auto dir=library.base/L"user-data/compat/artwork";
-            auto& pair=state->pictures;
-            if(!pair.cover.empty())
-                game.coverFile=rse::profiles::install(dir,pair.cover);
-            if(!pair.banner.empty())
-                game.bannerFile=rse::profiles::install(dir,pair.banner);
+            auto& a=state->slots[0];
+            auto& b=state->slots[1];
+            if(!a.bytes.empty())game.coverFile=rse::profiles::install(dir,a.bytes);
+            if(!b.bytes.empty())game.bannerFile=rse::profiles::install(dir,b.bytes);
+            if(story.IsChecked().Value())game.artStory=a.story.empty()?b.story:a.story;
             library.save();
-        } catch(...) {
+        }catch(...){
+            game.artStory.swap(oldStory);
             game.coverFile.swap(cover);
             game.bannerFile.swap(banner);
             status.Text(label(L"Cannot save profile."));
             return;
         }
-        hide();
         filterGames();
         showArtwork();
+        describeGame();
+        reset();
         status.Text(label(L"Artwork saved."));
-    };
-    apply.Click([save](auto&&,auto&&){save();});
-    timer.Tick([=,this](auto&&,auto&&) {
+    });
+    timer.Tick([=,this](auto&&,auto&&){
         if(selected>=library.games.size() || !root.FindName(L"Profile").as<StackPanel>().IsLoaded())return;
         auto& game=library.games[selected];
         auto ready=[](auto& task){return task.valid() && task.wait_for(std::chrono::seconds(0))==std::future_status::ready;};
-        try {
-            if(state->key!=key()) {
-                *state=SearchState{};
+        try{
+            if(!current()){
                 state->key=key();
-                hide();
-                list.Items().Clear();
-                list.Visibility(Visibility::Collapsed);
+                state->searched=false;
+                state->lookup={};
+                state->requests.clear();
+                state->rows.clear();
                 query.Text(game.name);
-                status.Text(label(L"Select a title to preview its artwork."));
-            }
-            if(!game.steamId && group.IsExpanded() && !state->searched && library.showCovers &&
+                reset();
+            }else if(game.coverFile!=state->saved[0] || game.bannerFile!=state->saved[1])reset();
+            if(!game.steamId && group.Visibility()==Visibility::Visible && !state->searched && library.showCovers &&
                (game.coverFile.empty() || game.bannerFile.empty()))search();
-            if(ready(state->lookup)) {
+            if(ready(state->lookup)){
                 state->rows=state->lookup.get();
-                if(state->rows.empty()){status.Text(label(L"No matching artwork."));return;}
-                for(auto& item:state->rows)list.Items().Append(box_value(hstring(item.title+L" · "+std::to_wstring(item.id))));
-                list.Visibility(Visibility::Visible);
-                list.SelectedIndex(0);
+                for(int i=0;i<2;++i)populate(i);
+                status.Text(state->rows.empty()?label(L"No matching artwork."):label(L"Select a title to preview its artwork."));
             }
-            if(!ready(state->download))return;
-            auto& pair=state->pictures;
-            pair=state->download.get();
-            if(pair.cover.empty() && pair.banner.empty()){status.Text(label(L"No matching artwork."));return;}
-            preview(root.FindName(L"ArtPoster").as<Image>(),pair.cover);
-            preview(root.FindName(L"ArtHero").as<Image>(),pair.banner);
-            panel.Visibility(Visibility::Visible);
-            apply.Visibility(Visibility::Visible);
-            status.Text(label(L"Select a title to preview its artwork."));
-        } catch(...) {
-            hide();
-            status.Text(label(L"Steam artwork unavailable. Try again."));
+            for(int i=0;i<2;++i){
+                auto& part=state->slots[i];
+                if(!ready(part.pending))continue;
+                auto task=std::move(part.pending);
+                try{
+                    const auto& pair=task.get();
+                    const auto& data=i?pair.banner:pair.cover;
+                    if(!data.empty()){
+                        preview(part.image,data);
+                        part.bytes=data;
+                        part.title=std::wstring(unbox_value<hstring>(part.list.SelectedItem()));
+                        part.story=pair.story;
+                        if(part.first>1)populate(i);
+                        part.hint.Text(L"");
+                        update();
+                        continue;
+                    }
+                    status.Text(label(L"No matching artwork."));
+                }catch(...){status.Text(label(L"Artwork unavailable. Try again."));}
+                state->requests.erase(size_t(part.list.SelectedIndex()-part.first));
+                if(part.bytes.empty())restore(i);
+                else{preview(part.image,part.bytes);part.hint.Text(L"");}
+                populate(i);
+                update();
+            }
+        }catch(...){
+            state->syncing=false;
+            status.Text(label(L"Artwork unavailable. Try again."));
         }
     });
 }

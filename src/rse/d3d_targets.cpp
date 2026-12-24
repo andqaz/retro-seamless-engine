@@ -28,7 +28,7 @@ HRESULT RseD3d::target(std::span<const unsigned> p) {
         auto fmt = D3DFORMAT(p[4]);
         if (!rse_texture::targetFormat(fmt) || !layout.init(p[2], p[3], 1, fmt))
             return D3DERR_INVALIDCALL;
-        if (allocated_ + layout.bytes > VbeDisplay::adapterBytes)
+        if (allocated_ + layout.bytes > resourceBudget)
             return D3DERR_OUTOFVIDEOMEMORY;
         HRESULT hr = device_->CreateTexture(p[2], p[3], 1, D3DUSAGE_RENDERTARGET, fmt, D3DPOOL_DEFAULT,
                                             &textures_[id], nullptr);

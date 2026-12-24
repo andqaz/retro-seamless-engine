@@ -3,7 +3,7 @@
  * перед запуском. Перечисление Win32 не переключает видеорежим Windows.
  */
 #define NOMINMAX
-#include "library.hpp"
+#include "native_graphics.hpp"
 #include <numeric>
 #include <map>
 #include <cmath>
@@ -16,22 +16,22 @@ bool valve(const Game& game) {
     auto file=game.executable.filename();
     return !_wcsicmp(file.c_str(),L"hl2.exe") || !_wcsicmp(file.c_str(),L"hl.exe");
 }
-bool fits(const Game& game,Extent size) {
+bool fits(const Game& game,Extent size,native::Engine engine) {
     if(size.width<640 || size.height<480 || size.width>16384 || size.height>16384)return false;
-    if(game.id==L"emperor")return size.width<=(game.optimize?3840:2048) && size.height<=1536;
+    if(engine==native::Engine::Emperor)return size.width<=3840 && size.height<=1536;
     if(game.id==L"generals" || game.id==L"zero")return size.width<=3840 && size.height<=2160;
     return true;
 }
 bool equal(Extent a,Extent b){return a.width==b.width && a.height==b.height;}
 }
 bool controlsDisplay(const Game& game) {
-    return game.layer() || game.shooter() || valve(game) || game.steamId==24790;
+    return native::identify(game)!=native::Engine::Unknown || game.layer() || game.shooter() || valve(game) || game.steamId==24790;
 }
 bool controlsMode(const Game& game) {
-    return game.shooter() || valve(game) || game.steamId==24790 || game.id==L"generals" || game.id==L"zero";
+    return native::identify(game)==native::Engine::Emperor || game.shooter() || valve(game) || game.steamId==24790 || game.id==L"generals" || game.id==L"zero";
 }
 bool supportsBorderless(const Game& game) {
-    return valve(game) || game.id==L"generals" || game.id==L"zero" || ((game.id==L"doom" || game.id==L"quake" || game.id==L"quake2" || game.id==L"quake3") && game.enhance && game.windowFilter);
+    return native::identify(game)==native::Engine::Emperor || valve(game) || game.id==L"generals" || game.id==L"zero" || ((game.id==L"doom" || game.id==L"quake" || game.id==L"quake2" || game.id==L"quake3") && game.enhance && game.windowFilter);
 }
 Extent desktopSize() {
     DEVMODEW dm{};
@@ -54,8 +54,9 @@ DisplayCatalog displayCatalog(const Game& game) {
     DisplayCatalog result;
     result.current=desktopSize();
     std::map<std::pair<int,int>,bool> sizes;
+    const auto engine=native::identify(game);
     auto add=[&](Extent s,bool physical) {
-        if(!fits(game,s))return;
+        if(!fits(game,s,engine))return;
         if(game.screenMode!=ScreenMode::Fullscreen &&
            (s.width>result.current.width || s.height>result.current.height))return;
         sizes[{s.width,s.height}]|=physical;

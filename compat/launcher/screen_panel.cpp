@@ -10,6 +10,7 @@
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
 #include "dashboard.hpp"
+#include "native_graphics.hpp"
 #include "graphics_presets.hpp"
 #include "localization.hpp"
 
@@ -34,7 +35,8 @@ void Dashboard::setupScreen() {
         int index=sender.template as<ComboBox>().SelectedIndex();
         if(index<0 || index>3)return;
         auto& game=library.games.at(selected);
-        game.screenMode=static_cast<ScreenMode>(index);
+        game.screenMode=index==2 && rse::native::identify(game)==rse::native::Engine::Emperor?
+            ScreenMode::Borderless:static_cast<ScreenMode>(index);
         if(game.screenMode==ScreenMode::Borderless) {
             game.displayFormat.clear();
             game.displaySize={};
@@ -76,10 +78,13 @@ void Dashboard::showScreen() {
     auto aspect=root.FindName(L"Aspect").as<ComboBox>();
     auto resolution=root.FindName(L"Resolution").as<ComboBox>();
     mode.Items().Clear();
-    for(auto name:{L"Automatic",L"Windowed",L"Fullscreen"})mode.Items().Append(box_value(hstring(label(name))));
+    const bool emperor=rse::native::identify(game)==rse::native::Engine::Emperor;
+    for(auto name:{L"Automatic",L"Windowed"})mode.Items().Append(box_value(hstring(label(name))));
+    if(!emperor)mode.Items().Append(box_value(hstring(label(L"Fullscreen"))));
     if(rse::supportsBorderless(game))mode.Items().Append(box_value(hstring(label(L"Borderless fullscreen"))));
-    if(size_t(game.screenMode)>=mode.Items().Size())game.screenMode=ScreenMode::Automatic;
-    mode.SelectedIndex(int(game.screenMode));
+    if(emperor && game.screenMode==ScreenMode::Fullscreen)game.screenMode=ScreenMode::Borderless;
+    if(!emperor && size_t(game.screenMode)>=mode.Items().Size())game.screenMode=ScreenMode::Automatic;
+    mode.SelectedIndex(emperor && game.screenMode==ScreenMode::Borderless?2:int(game.screenMode));
     mode.Visibility(rse::controlsMode(game)?Visibility::Visible:Visibility::Collapsed);
     screens=rse::displayCatalog(game);
     auto desktop=screens.current;

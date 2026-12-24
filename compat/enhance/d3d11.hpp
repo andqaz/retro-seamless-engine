@@ -42,8 +42,12 @@ class Output {
     bool pyramid{};
     Ptr<ID3D11Buffer> params;
     Ptr<ID3D11VertexShader> vs;
-    Ptr<ID3D11PixelShader> ps;
+    Ptr<ID3D11PixelShader> ps,emissionShader,spreadShader;
+    Ptr<ID3D11RenderTargetView> emissionTarget,spreadTarget;
+    Ptr<ID3D11ShaderResourceView> emissionView,spreadView;
+    D3D11_VIEWPORT emissionViewport{};
     D3D11_VIEWPORT viewport{};
+    bool keepLighting{};
 
     static Ptr<ID3DBlob> compile(const std::string& code,const char* model) {
         Ptr<ID3DBlob> blob,error;
@@ -56,7 +60,7 @@ class Output {
 public:
     /// Создаёт SDR-вывод размера w × h. Значения фильтра нормированы к 0..1.
     Output(ID3D11Device* device,HWND window,UINT w,UINT h,float detail,float color,
-           float edges,float recovery,float light,bool split,float surface=0,float glow=0,float atmosphere=0,float geometry=0,int reconstruction=0,bool screenLight=false) {
+           float edges,float recovery,float light,bool split,float surface=0,float glow=0,float atmosphere=0,float geometry=0,int reconstruction=0,bool screenLight=false,unsigned char localLights=0) {
         using winrt::check_hresult;
         device->GetImmediateContext(context.put());
         Ptr<IDXGIAdapter> adapter;
@@ -83,7 +87,8 @@ public:
         texture.BindFlags=D3D11_BIND_SHADER_RESOURCE;
         texture.MiscFlags=0;
         UINT support{};
-        const float lod=environmentLod(w,h,light,surface,glow,atmosphere,reconstruction);
+        if(localLights)reconstruction=0;
+        const float lod=localLights?(light>0 && glow>0 ? 3.f:0.f):environmentLod(w,h,light,surface,glow,atmosphere,reconstruction);
         if(lod>0 &&
            SUCCEEDED(device->CheckFormatSupport(texture.Format,&support)) &&
            (support&D3D11_FORMAT_SUPPORT_MIP_AUTOGEN)) {
@@ -95,6 +100,35 @@ public:
                 texture=levels;
                 pyramid=true;
             }
+        }
+        if(localLights && pyramid){
+            // Полный размер нужен лишь для композиции. Повторно используем буфер между кадрами.
+            auto emissionDesc=texture;
+            emissionDesc.Width=(w+3)/4;
+            emissionDesc.Height=(h+3)/4;
+            emissionDesc.MipLevels=1;
+            emissionDesc.MiscFlags=0;
+            emissionDesc.Format=DXGI_FORMAT_R16G16B16A16_FLOAT;
+            Ptr<ID3D11Texture2D> spread;
+            check_hresult(device->CreateTexture2D(&emissionDesc,nullptr,spread.put()));
+            check_hresult(device->CreateRenderTargetView(spread.get(),nullptr,spreadTarget.put()));
+            check_hresult(device->CreateShaderResourceView(spread.get(),nullptr,spreadView.put()));
+            static const auto distribution=compile(
+#include "strategy_spread.inc"
+                ,"ps_4_0");
+            check_hresult(device->CreatePixelShader(distribution->GetBufferPointer(),distribution->GetBufferSize(),nullptr,spreadShader.put()));
+            // Усредняем мощность источников до рассеивания, чтобы не создавать лучи-спицы.
+            emissionDesc.MipLevels=5;
+            emissionDesc.MiscFlags=D3D11_RESOURCE_MISC_GENERATE_MIPS;
+            Ptr<ID3D11Texture2D> radiance;
+            check_hresult(device->CreateTexture2D(&emissionDesc,nullptr,radiance.put()));
+            check_hresult(device->CreateRenderTargetView(radiance.get(),nullptr,emissionTarget.put()));
+            check_hresult(device->CreateShaderResourceView(radiance.get(),nullptr,emissionView.put()));
+            static const auto code=compile(
+#include "strategy_emission.inc"
+                ,"ps_4_0");
+            check_hresult(device->CreatePixelShader(code->GetBufferPointer(),code->GetBufferSize(),nullptr,emissionShader.put()));
+            emissionViewport={0,0,float(emissionDesc.Width),float(emissionDesc.Height),0,1};
         }
         if(!pyramid)check_hresult(device->CreateTexture2D(&texture,nullptr,source.put()));
         check_hresult(device->CreateShaderResourceView(source.get(),nullptr,view.put()));
@@ -126,7 +160,8 @@ public:
                 OutputDebugStringW(L"RSE Neural unavailable, using spatial filter\n");
             }
         }
-        float data[]={1.f/w,1.f/h,light,split?1.f:0.f,detail,color,edges,recovery,surface,glow,atmosphere,geometry,float(reconstruction),pyramid?lod:0.f,ready?1.f:0.f,screenLight?1.f:0.f};
+        keepLighting=screenLight && ready;
+        float data[]={1.f/w,1.f/h,light,split?1.f:0.f,detail,color,edges,recovery,surface,glow,atmosphere,geometry,float(reconstruction),pyramid?lod:0.f,ready?1.f:0.f,localLights?1.f+localLights:screenLight?1.f:0.f};
         D3D11_BUFFER_DESC buffer{sizeof(data),D3D11_USAGE_IMMUTABLE,D3D11_BIND_CONSTANT_BUFFER};
         D3D11_SUBRESOURCE_DATA init{data};
         check_hresult(device->CreateBuffer(&buffer,&init,params.put()));
@@ -158,8 +193,11 @@ cbuffer Settings { float4 scale; float4 amount; float4 finishing; float4 options
 #define vec4 float4
 #define mix lerp
 #define sampleAt(p) image.SampleLevel(nearest,p,0)
-)")+kernel+R"(
+)")+kernel+
+#include "strategy_light.inc"
+R"(
 float4 main(float4 pos:SV_Position):SV_Target {
+    if(options.w>1.5)return strategyLight(pos.xy*scale.xy);
     return enhance(pos.xy*scale.xy,scale.xy,amount.xyz,float3(amount.w,scale.zw),finishing);
 })","ps_4_0");
         check_hresult(device->CreateVertexShader(vertex->GetBufferPointer(),vertex->GetBufferSize(),nullptr,vs.put()));
@@ -171,7 +209,9 @@ float4 main(float4 pos:SV_Position):SV_Target {
     void render(ID3D11Texture2D* frame,const D3D11_BOX& box) {
         const auto now=GetTickCount64();
         const bool allowed=(ready || history) && budget.start(context.get());
-        active=ready && allowed;
+        // При перегрузке можно отказаться от истории, но нельзя переключать
+        // освещение сцены между нейросетью и базовым фильтром каждые 16 кадров.
+        active=ready && (keepLighting || allowed);
         usedHistory=history && allowed && lastFrame && now-lastFrame<=100;
         if(history) {
             std::swap(source,history);
@@ -183,7 +223,7 @@ float4 main(float4 pos:SV_Position):SV_Target {
         auto rt=target.get();
         ID3D11ShaderResourceView* tex[]={view.get(),usedHistory?historyView.get():view.get()};
         ID3D11SamplerState* filters[]={sampler.get(),diffuseSampler.get()};
-        auto settings=basic && !allowed?basic.get():history && !usedHistory?spatial.get():params.get();
+        auto settings=basic && !allowed && !keepLighting?basic.get():history && !usedHistory?spatial.get():params.get();
         context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         context->VSSetShader(vs.get(),nullptr,0);
         context->PSSetShaderResources(0,2,tex);
@@ -193,13 +233,31 @@ float4 main(float4 pos:SV_Position):SV_Target {
             neural.analyze(context.get());
             decoder.render(context.get());
         }
+        if(emissionShader){
+            auto targetLight=emissionTarget.get();
+            context->OMSetRenderTargets(1,&targetLight,nullptr);
+            context->RSSetViewports(1,&emissionViewport);
+            context->PSSetShader(emissionShader.get(),nullptr,0);
+            context->Draw(3,0);
+            auto lighting=spreadTarget.get();
+            context->OMSetRenderTargets(1,&lighting,nullptr);
+            context->GenerateMips(emissionView.get());
+            auto sources=emissionView.get();
+            context->PSSetShaderResources(11,1,&sources);
+            context->PSSetShader(spreadShader.get(),nullptr,0);
+            context->Draw(3,0);
+        }
         context->OMSetRenderTargets(1,&rt,nullptr);
+        if(emissionView){
+            auto lightMap=spreadView.get();
+            context->PSSetShaderResources(11,1,&lightMap);
+        }
         context->RSSetViewports(1,&viewport);
         context->PSSetShader(ps.get(),nullptr,0);
         context->Draw(3,0);
         if(history || ready)budget.finish(context.get());
-        ID3D11ShaderResourceView* empty[11]{};
-        context->PSSetShaderResources(0,11,empty);
+        ID3D11ShaderResourceView* empty[12]{};
+        context->PSSetShaderResources(0,12,empty);
     }
     /// Возвращает фактическое состояние сети после последнего кадра.
     bool usedNeural() const {return active;}

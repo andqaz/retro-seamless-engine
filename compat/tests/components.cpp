@@ -32,6 +32,10 @@ int main() try {
     WideOutput output;
     require(output.configure(1920,1440,2560,1440,true)==2560);
     require(output.inset()==320);
+    unsigned clear[]={RD_CLEAR,3,0,0,0,0,0,1920,1440,12,15,40,60};
+    output.adjust(clear);
+    require(clear[5]==0 && clear[7]==2560 && clear[8]==1440);
+    require(clear[9]==332 && clear[11]==360);
     unsigned projection[18]={RD_TRANSFORM,D3DTS_PROJECTION};
     projection[2]=std::bit_cast<unsigned>(1.f);
     projection[7]=std::bit_cast<unsigned>(1.3333333f);

@@ -4,6 +4,7 @@
  */
 #define NOMINMAX
 #include "engines.hpp"
+#include "native_graphics.hpp"
 #include <winrt/base.h>
 #include <fstream>
 #include <shlobj.h>
@@ -46,6 +47,7 @@ std::wstring engine(const Game& game,const fs::path& dir,fs::path& exe) {
     const auto w=std::to_wstring(width),h=std::to_wstring(height);
     const auto fps=std::to_wstring(game.fps);
     auto af=std::to_wstring(filters[game.filter]);
+    const auto msaa=game.engineQuality==1?std::wstring{}:std::to_wstring(native::samples(game));
     bool full=game.fullscreen({width,height});
     if((game.id==L"quake" || game.id==L"quake2") && game.captureFrames())full=false;
     std::wstring size=(full?L"-fullscreen":L"-window")+std::wstring(L" -width ")+w+L" -height "+h;
@@ -74,7 +76,7 @@ std::wstring engine(const Game& game,const fs::path& dir,fs::path& exe) {
         return std::wstring(L"-iwad DOOM.WAD -config ")+config+L" "+size+L" +vid_fullscreen "+
             (full?L"true":L"false")+L" +cl_capfps 0 +vid_maxfps "+fps+
             L" +gl_texture_filter "+(game.smooth?L"6":L"0")+L" +gl_texture_filter_anisotropic "+af+
-            L" +gl_light_shadowmap 1 +autoloadbrightmaps 1 +gl_fogmode 2 +gl_multisample 4"+
+            L" +gl_light_shadowmap 1 +autoloadbrightmaps 1 +gl_fogmode 2"+(msaa.empty()?L"":L" +gl_multisample "+msaa)+
             (game.effects?L" +gl_ssao 2 +gl_ssao_strength 0.55 +gl_bloom 1 +gl_shadowmap_quality 2048 +gl_shadowmap_filter 2 +r_actorspriteshadow 1":L"");
     }
     if(game.id==L"quake") {
@@ -83,7 +85,9 @@ std::wstring engine(const Game& game,const fs::path& dir,fs::path& exe) {
         std::ofstream cfg(dir/L"id1/rsevideo.cfg");
         cfg<<"host_maxfps "<<game.fps<<"\nfov_adapt 1\ngl_texture_anisotropy "<<filters[game.filter]
            <<"\ngl_texturemode "<<(game.smooth?"GL_LINEAR_MIPMAP_LINEAR":"GL_NEAREST_MIPMAP_LINEAR")
-           <<"\nr_wateralpha 0.65\nr_lerpmove 1\nr_lerpmodels 1\nvid_fsaa 4\nvid_restart\n";
+           <<"\nr_wateralpha 0.65\nr_lerpmove 1\nr_lerpmodels 1\n";
+        if(!msaa.empty())cfg<<"vid_fsaa "<<native::samples(game)<<"\n";
+        cfg<<"vid_restart\n";
         cfg.close();
         if(!cfg) throw winrt::hresult_error(E_FAIL,L"Cannot write Ironwail settings.");
         return size+L" -game id1 +exec rsevideo.cfg";
@@ -92,7 +96,7 @@ std::wstring engine(const Game& game,const fs::path& dir,fs::path& exe) {
         exe=dir/L"yquake2.exe";
         return L"-portable +set vid_renderer gl3 +set r_mode -1 +set r_customwidth "+w+
             L" +set r_customheight "+h+L" +set vid_fullscreen "+(full?L"1":L"0")+
-            L" +set vid_maxfps "+fps+L" +set r_anisotropic "+af+L" +set r_msaa_samples 4 +set gl_texturemode "+
+            L" +set vid_maxfps "+fps+L" +set r_anisotropic "+af+(msaa.empty()?L"":L" +set r_msaa_samples "+msaa)+L" +set gl_texturemode "+
             (game.smooth?L"GL_LINEAR_MIPMAP_LINEAR":L"GL_LINEAR_MIPMAP_NEAREST")+L" +set r_shadows 1 +set horplus 1";
     }
     if(game.id==L"ut99") {

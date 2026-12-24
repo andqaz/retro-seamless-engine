@@ -24,6 +24,7 @@
 #include <sstream>
 #include <algorithm>
 #include "dashboard.hpp"
+#include "local_emperor.hpp"
 #include "classic_quake.hpp"
 #include "localization.hpp"
 #include "geometry_job.hpp"
@@ -57,6 +58,7 @@ void Dashboard::setup(Window const &window) {
     root.Language(languageCode==L"zh"?L"zh-Hans":languageCode==L"pt"?L"pt-BR":languageCode.c_str());
     window.Content(root);
     window.SetTitleBar(get<TitleBar>(root,L"Bar"));
+    setupProfileTabs();
     setupControls();
     setupGallery();
     setupGraphics();
@@ -67,12 +69,15 @@ void Dashboard::setup(Window const &window) {
     setupLibrary(owner);
     setupSharing(owner);
     nav.SelectionChanged([this](NavigationView const&,NavigationViewSelectionChangedEventArgs const& args){
+        get<StackPanel>(root,L"HomePage").Visibility(Visibility::Collapsed);
+        const bool importing=args.SelectedItem()==root.FindName(L"SteamLibrary");
+        get<StackPanel>(root,L"ImportPage").Visibility(importing?Visibility::Visible:Visibility::Collapsed);
         const bool settings=args.SelectedItem()==root.FindName(L"Preferences");
         get<StackPanel>(root,L"SettingsPage").Visibility(settings?Visibility::Visible:Visibility::Collapsed);
         const bool welcome=args.SelectedItem()==root.FindName(L"Welcome");
         get<StackPanel>(root,L"EmptyLibrary").Visibility(welcome?Visibility::Visible:Visibility::Collapsed);
-        get<StackPanel>(root,L"Profile").Visibility(settings || welcome?Visibility::Collapsed:Visibility::Visible);
-        if(settings || welcome) get<ListView>(root,L"GameList").SelectedIndex(-1);
+        get<StackPanel>(root,L"Profile").Visibility(settings || welcome || importing?Visibility::Collapsed:Visibility::Visible);
+        if(settings || welcome || importing) get<ListView>(root,L"GameList").SelectedIndex(-1);
         get<ScrollViewer>(root,L"Scroller").ChangeView(nullptr,0.,nullptr,true);
     });
     get<Grid>(root,L"Page").SizeChanged([this](auto&&,auto&&){arrange();});
@@ -188,6 +193,8 @@ void Dashboard::setup(Window const &window) {
         if(g.external()) g.layout().modern=false;
         g.optimize=true;
         g.resolution=g.aspect=0;
+        g.showFps=false;
+        g.engineQuality=0;
         g.displaySize={};
         g.screenMode=rse::ScreenMode::Automatic;
         g.smooth=(!g.layer() && g.shooter()) || g.id==L"zero";
@@ -213,7 +220,7 @@ void Dashboard::setup(Window const &window) {
     get<ToggleSwitch>(root,L"Trace").Toggled([this](auto&&,auto&&){save();});
     get<ToggleSwitch>(root,L"Optimize").Toggled([this](auto&&,auto&&){save();});
     timer=DispatcherTimer();
-    setupArtworkSearch();
+    setupArtworkSearch(owner);
     setupSettings(window);
     timer.Tick([this](auto&&,auto&&){
         if(!loading && !updatingScreen && library.active<0 && screens.current.width &&
@@ -223,7 +230,7 @@ void Dashboard::setup(Window const &window) {
         // Другой обработчик мог первым обнаружить завершение игры.
         if(library.active>=0 || library.output.saved.load()!=seenPairs ||
            (!preparation.valid() && !get<Button>(root,L"Play").IsEnabled())) refresh();
-        else if(get<Expander>(root,L"ControlsPanel").IsExpanded()) updateDevice();
+        else if(get<StackPanel>(root,L"TabPage3").Visibility()==Visibility::Visible) updateDevice();
     });
     get<Grid>(root,L"Plot").SizeChanged([this](auto&&,SizeChangedEventArgs const& args){
         if(!loading && library.games[selected].layer() && args.NewSize().Width>0) refresh();
@@ -272,7 +279,7 @@ void Dashboard::select(unsigned index) {
     get<TextBlock>(root,L"Title").Text(g.name);
     showGraphics();
     galleryDirty=true;
-    if(get<Expander>(root,L"ComparePanel").IsExpanded()) loadGallery();
+    if(get<StackPanel>(root,L"TabPage4").Visibility()==Visibility::Visible) loadGallery();
     if(g.layer()) showNetwork();
     get<TextBlock>(root,L"OptionHelp").Text((index==0 || g.id==L"zero")?rse::i18n::label(L"Limit the game to two logical processors."):
         index==1?rse::i18n::label(L"Adjust the camera projection for widescreen displays."):rse::i18n::label(L"Preserve the proportions of the interface."));
@@ -416,7 +423,7 @@ void Dashboard::refresh() {
     if(saved!=seenPairs) {
         seenPairs=saved;
         galleryDirty=true;
-        if(get<Expander>(root,L"ComparePanel").IsExpanded()) loadGallery();
+        if(get<StackPanel>(root,L"TabPage4").Visibility()==Visibility::Visible) loadGallery();
     }
     auto status=get<TextBlock>(root,L"WindowStatus");
     std::wstring text;
@@ -440,9 +447,14 @@ void Dashboard::refresh() {
     get<FontIcon>(root,L"StopIcon").Visibility(stop?Visibility::Visible:Visibility::Collapsed);
     get<Button>(root,L"LaunchOriginal").IsEnabled(!busy);
     get<Button>(root,L"TestScene").IsEnabled(!busy);
+    bool ready=preparedIndex>=0 && library.games[preparedIndex].available;
+    if(!busy && preparedIndex==int(selected) && installation.id==L"emperor") {
+        const auto folder=rse::emperorData(library.games[selected],library.base)/installation.id;
+        ready=rse::sameInstallation(folder,installation.exe);
+    }
     const auto label=stop?rse::i18n::label(L"Close game"):busy?rse::i18n::label(L"Game running"):preparedIndex>=0?
         installation.id==L"quake"?rse::i18n::label(L"Play with Ironwail"):
-        (library.games[preparedIndex].available?rse::i18n::label(L"Play prepared copy"):rse::i18n::label(L"Prepare & play")):
+        (ready?rse::i18n::label(L"Play prepared copy"):rse::i18n::label(L"Prepare & play")):
         library.games[selected].enhance && rse::classic::matches(library.games[selected])?rse::i18n::label(L"Play with Ironwail"):
         library.games[selected].steamId?rse::i18n::label(L"Play via Steam"):rse::i18n::label(L"Launch game");
     get<TextBlock>(root,L"PlayLabel").Text(label);

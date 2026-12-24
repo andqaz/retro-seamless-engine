@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cmath>
 #include "dashboard.hpp"
+#include "library_order.hpp"
 #include "profile_archive.hpp"
 #include "localization.hpp"
 
@@ -82,6 +83,7 @@ UIElement gameIcon(const Game& game,const std::filesystem::path& path) {
 
 void Dashboard::setupGameList() {
     setupPaneResize();
+    setupHome();
     auto nav=root.FindName(L"Nav").as<NavigationView>();
     auto list=root.FindName(L"GameList").as<ListView>();
     // PaneCustomContent измеряется с неограниченной высотой. Ограничиваем
@@ -91,7 +93,7 @@ void Dashboard::setupGameList() {
         auto pane=root.FindName(L"GamePane").as<Grid>();
         if(!pane.IsLoaded() || menu.ActualHeight()<=0) return;
         auto top=pane.TransformToVisual(menu).TransformPoint({0,0}).Y;
-        auto buttons=root.FindName(L"SteamLibrary").as<Button>().Parent().as<StackPanel>();
+        auto buttons=root.FindName(L"SteamLibrary").as<NavigationViewItem>();
         const double footer=buttons.ActualHeight()+root.FindName(L"Preferences").as<NavigationViewItem>().ActualHeight()
             +root.FindName(L"Welcome").as<NavigationViewItem>().ActualHeight();
         const double available=std::max(0.,menu.ActualHeight()-top-footer-24.);
@@ -128,7 +130,7 @@ void Dashboard::setupGameList() {
         auto item=sender.template as<ListView>().SelectedItem();
         if(!item) return;
         auto index=unbox_value<unsigned>(item);
-        if(index!=selected || root.FindName(L"Nav").as<NavigationView>().SelectedItem()) openGame(index);
+        if(index!=selected || root.FindName(L"HomePage").as<StackPanel>().Visibility()==Visibility::Visible || root.FindName(L"Nav").as<NavigationView>().SelectedItem()) openGame(index);
     });
     list.ItemClick([this](auto&&,auto&&) {
         auto menu=root.FindName(L"Nav").as<NavigationView>();
@@ -153,11 +155,18 @@ void Dashboard::filterGames(bool queryOnly) {
     };
     for(unsigned i=0;i<library.games.size();++i) {
         const auto& game=library.games[i];
-        if(!game.available) continue;
+        if(!game.available || !(library.librarySources & rse::sourceOf(game))) continue;
         if(!query.empty() && !matches(game.name.c_str()) && !matches(game.executable.filename().c_str())) continue;
-        if(i==selected) current=int(entries.size());
         entries.push_back(i);
     }
+    // Меняем только представление. Индексы профилей и порядок добавления остаются стабильными.
+    if(library.librarySort==1)std::reverse(entries.begin(),entries.end());
+    if(library.librarySort>=2)std::stable_sort(entries.begin(),entries.end(),[&](unsigned a,unsigned b){
+        const auto& x=library.games[a];
+        const auto& y=library.games[b];
+        return rse::libraryBefore(x.name,rse::sourceOf(x),y.name,rse::sourceOf(y),library.librarySort);
+    });
+    if(auto it=std::find(entries.begin(),entries.end(),selected);it!=entries.end())current=int(it-entries.begin());
     // Сохраняем источник и пул контейнеров между нажатиями клавиш.
     auto source=list.ItemsSource();
     using Item=Windows::Foundation::IInspectable;
@@ -177,7 +186,8 @@ void Dashboard::filterGames(bool queryOnly) {
     for(auto index:entries) values.push_back(box_value(index));
     if(source) source.as<Items>().ReplaceAll(values);
     else list.ItemsSource(single_threaded_observable_vector<Item>(std::move(values)));
-    if(!root.FindName(L"Nav").as<NavigationView>().SelectedItem()) list.SelectedIndex(current);
+    if(root.FindName(L"HomePage").as<StackPanel>().Visibility()==Visibility::Visible)refreshHome();
+    else if(!root.FindName(L"Nav").as<NavigationView>().SelectedItem())list.SelectedIndex(current);
     const auto count=list.Items().Size();
     root.FindName(L"GamesHeading").as<TextBlock>().Text(count?
         std::wstring(rse::i18n::label(L"Games"))+L" · "+std::to_wstring(count):query.empty()?rse::i18n::label(L"No games yet"):rse::i18n::label(L"No matches · Esc to clear"));
@@ -187,6 +197,7 @@ void Dashboard::openGame(unsigned index) {
     if(index>=library.games.size() || !library.games[index].available) return;
     auto nav=root.FindName(L"Nav").as<NavigationView>();
     auto list=root.FindName(L"GameList").as<ListView>();
+    root.FindName(L"HomePage").as<StackPanel>().Visibility(Visibility::Collapsed);
     nav.SelectedItem(nullptr);
     root.FindName(L"Profile").as<StackPanel>().Visibility(Visibility::Visible);
     select(index);

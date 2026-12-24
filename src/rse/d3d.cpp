@@ -278,7 +278,7 @@ HRESULT RseD3d::upload(std::span<const unsigned> data) {
     if (shapes_[id].bytes)
         return D3DERR_INVALIDCALL;
     if (!texture) {
-        if (allocated_ + layout.bytes > VbeDisplay::adapterBytes)
+        if (allocated_ + layout.bytes > resourceBudget)
             return D3DERR_OUTOFVIDEOMEMORY;
         HRESULT hr = device_->CreateTexture(w, h, levels, D3DUSAGE_DYNAMIC, format, D3DPOOL_DEFAULT,
                                             &candidate, nullptr);

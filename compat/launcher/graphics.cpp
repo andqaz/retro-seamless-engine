@@ -9,6 +9,7 @@
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
 #include "dashboard.hpp"
+#include "native_graphics.hpp"
 #include "localization.hpp"
 #include "geometry_job.hpp"
 #include "asset_pack.hpp"
@@ -16,6 +17,7 @@
 #include "preparation.hpp"
 #include "sage_camera.hpp"
 #include <winrt/Microsoft.UI.Xaml.Automation.h>
+#include "local_emperor.hpp"
 
 using namespace winrt;
 using namespace Microsoft::UI::Xaml::Controls;
@@ -59,7 +61,10 @@ void Dashboard::setupGraphics() {
     auto filter=root.FindName(L"Filter").as<ComboBox>();
     for(int i=0;i<int(std::size(rse::filters));++i)
         filter.Items().Append(box_value(hstring(filterName(i))));
-    for(auto control:{filter,root.FindName(L"LightingModel").as<ComboBox>(),root.FindName(L"ModelQuality").as<ComboBox>(),root.FindName(L"Reconstruction").as<ComboBox>(),root.FindName(L"GoldRate").as<ComboBox>()})
+    auto engine=root.FindName(L"EngineQuality").as<ComboBox>();
+    for(auto name:{L"Automatic",L"Game default",L"Low detail",L"Medium detail",L"High detail"})
+        engine.Items().Append(box_value(hstring(rse::i18n::label(name))));
+    for(auto control:{filter,engine,root.FindName(L"LightingModel").as<ComboBox>(),root.FindName(L"ModelQuality").as<ComboBox>(),root.FindName(L"Reconstruction").as<ComboBox>(),root.FindName(L"GoldRate").as<ComboBox>()})
         control.SelectionChanged([this](auto&&,auto&&){save();});
     for(auto name:{L"DetailLevel",L"ColorLevel",L"EdgeLevel",L"RecoveryLevel",L"LightLevel",L"SurfaceLevel",L"GlowLevel",L"AtmosphereLevel"})
         root.FindName(name).as<Slider>().ValueChanged([this](auto&&,auto&&){save();});
@@ -75,7 +80,7 @@ void Dashboard::setupGraphics() {
         }
         save();
     });
-    for(auto name:{L"Smooth",L"SmoothModels",L"HdTextures",L"WorldTextures",L"Effects",L"SourceShading",L"Enhance",L"ComparePass",L"WindowFilter",L"TextureCNN",L"CleanTextures"})
+    for(auto name:{L"ShowFps",L"Smooth",L"SmoothModels",L"HdTextures",L"WorldTextures",L"Effects",L"SourceShading",L"Enhance",L"ComparePass",L"WindowFilter",L"TextureCNN",L"CleanTextures"})
         root.FindName(name).as<ToggleSwitch>().Toggled([this](auto&&,auto&&){save();});
     auto preset=[this](const wchar_t* name,int index){
         root.FindName(name).as<Button>().Click([this,index](auto&&,auto&&){
@@ -127,6 +132,10 @@ void Dashboard::setupGraphics() {
 void Dashboard::showGraphics() {
     const auto& game=library.games[selected];
     showScreen();
+    root.FindName(L"ShowFps").as<ToggleSwitch>().IsOn(game.showFps);
+    root.FindName(L"EngineRow").as<Grid>().Visibility(rse::native::identify(game)!=rse::native::Engine::Unknown?
+        winrt::Microsoft::UI::Xaml::Visibility::Visible:winrt::Microsoft::UI::Xaml::Visibility::Collapsed);
+    root.FindName(L"EngineQuality").as<ComboBox>().SelectedIndex(game.engineQuality);
     auto pack=root.FindName(L"OfficialModels").as<ToggleSwitch>();
     pack.Visibility(game.studioAvailable()?winrt::Microsoft::UI::Xaml::Visibility::Visible:winrt::Microsoft::UI::Xaml::Visibility::Collapsed);
     pack.IsOn(game.officialModels);
@@ -203,6 +212,8 @@ void Dashboard::readGraphics() {
     };
     const rse::VisualSettings previous=game;
     update(L"ModelQuality",game.modelQuality);
+    game.showFps=root.FindName(L"ShowFps").as<ToggleSwitch>().IsOn();
+    update(L"EngineQuality",game.engineQuality);
     update(L"Filter",game.filter);
     if(game.steamId==10 || game.steamId==70 || game.steamId==24790 || game.steamId==280 || game.steamId==220) {
         auto rate=unsigned(root.FindName(L"GoldRate").as<ComboBox>().SelectedIndex());
@@ -330,9 +341,9 @@ void Dashboard::describeGraphics() {
     using Microsoft::UI::Xaml::Visibility;
     auto cnn=root.FindName(L"TextureCNN").as<ToggleSwitch>();
     auto cleanup=root.FindName(L"CleanTextures").as<ToggleSwitch>();
-    cleanup.Visibility(rse::supportsTextureOnly(game)?Visibility::Visible:Visibility::Collapsed);
+    root.FindName(L"CleanTexturesRow").as<Grid>().Visibility(rse::supportsTextureOnly(game)?Visibility::Visible:Visibility::Collapsed);
     cleanup.IsEnabled(game.enhance && !game.split);
-    cnn.Visibility(rse::textureAdapter(game)?Visibility::Visible:Visibility::Collapsed);
+    root.FindName(L"TextureCNNRow").as<Grid>().Visibility(rse::textureAdapter(game)?Visibility::Visible:Visibility::Collapsed);
     cnn.IsEnabled(game.enhance && !game.split && !game.network.join);
     root.FindName(L"TestScene").as<Button>().Visibility((game.shooter() || rse::classic::matches(game) || game.steamId==70 || game.steamId==10)?Visibility::Visible:Visibility::Collapsed);
     root.FindName(L"WindowRelief").as<Button>().Visibility(!game.neuralPass()?Visibility::Visible:Visibility::Collapsed);
@@ -360,7 +371,7 @@ void Dashboard::describeGraphics() {
     };
     setHeader(L"GameOrigin",game.steamId?L"Steam":game.gogId?L"GOG":label(L"Local game"));
     setHeader(L"HeroSize",rse::controlsDisplay(game)?dimensions(game.viewport()):label(L"Game default"));
-    const bool limited=game.layer() || game.shooter() || game.steamId==70 || game.steamId==10;
+    const bool limited=rse::localEmperor(game) || game.layer() || game.shooter() || game.steamId==70 || game.steamId==10;
     setHeader(L"HeroRate",limited?std::to_wstring(game.fps)+L" FPS":label(L"Game default"));
     std::wstring renderer=game.external()?label(L"Game default"):game.api;
     if(game.enhance && game.studioAvailable() && game.preferStudio) renderer=L"Studio OpenGL";
@@ -372,6 +383,7 @@ void Dashboard::describeGraphics() {
         renderer=L"Vulkan KEX + D3D11";
     else if(screenLight && game.enhance) renderer=L"RSE · Direct3D 11";
     if(game.enhance && (game.id==L"quake" || rse::classic::matches(game)))renderer=L"Ironwail · OpenGL";
+    if(rse::localEmperor(game))renderer=game.captureFrames()?L"Direct3D 7 + RSE D3D11":L"Direct3D 7";
     setHeader(L"HeroRenderer",renderer);
     std::wstring mode;
     auto add=[&](const std::wstring& item){
@@ -422,7 +434,5 @@ void Dashboard::describeGraphics() {
     if(game.id==L"generals" || game.id==L"zero")
         root.FindName(L"EffectsInfo").as<TextBlock>().Text(rse::i18n::label(L"Starting height ")+std::to_wstring(rse::sage::cameraHeight(view.width,view.height,232))+rse::i18n::label(L" · Maximum ")+
             std::to_wstring(rse::sage::cameraHeight(view.width,view.height))+rse::i18n::label(L". Use matching settings in multiplayer."));
-    auto size=dimensions(view);
-    root.FindName(L"VideoSummary").as<TextBlock>().Text(size+L"  ·  "+filterName(game.filter)+
-        (game.smooth?rse::i18n::label(L"  ·  Smooth mips"):L""));
+
 }

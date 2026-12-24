@@ -1,6 +1,6 @@
 /**
- * Windows Graphics Capture для оконных SDR-игр. При смене фокуса
- * закрывает сеанс и убирает прозрачное для ввода окно вывода.
+ * Windows Graphics Capture для оконных SDR-игр. Слой принадлежит игре,
+ * остаётся над её клиентской областью и не забирает фокус.
  */
 #define NOMINMAX
 #include <windows.h>
@@ -11,6 +11,7 @@
 #include <windows.graphics.capture.interop.h>
 #include <windows.graphics.directx.direct3d11.interop.h>
 #include "window_enhance.hpp"
+#include "capture_timer.hpp"
 #include "frame_pair.hpp"
 #include "../enhance/d3d11.hpp"
 #pragma comment(lib,"dwmapi.lib")
@@ -29,6 +30,28 @@ HWND activeGame(unsigned pid) {
     GetWindowThreadProcessId(window,&owner);
     return owner==pid && window && !IsIconic(window) && IsWindowVisible(window)
         && !(GetWindowLongPtrW(window,GWL_EXSTYLE)&WS_EX_TOOLWINDOW) ? window : nullptr;
+}
+
+/// До первого кадра игра может остаться за лаунчером. Выбираем самое
+/// большое видимое окно её процесса, исключая служебные панели и диалоги.
+HWND initialTarget(unsigned pid) {
+    if(auto active=activeGame(pid))return active;
+    struct Search { DWORD pid; HWND target{}; long long area{}; } state{pid};
+    EnumWindows([](HWND w,LPARAM data)->BOOL {
+        auto& search=*reinterpret_cast<Search*>(data);
+        DWORD owner{};
+        GetWindowThreadProcessId(w,&owner);
+        if(owner!=search.pid || !IsWindowVisible(w) || IsIconic(w) ||
+           (GetWindowLongPtrW(w,GWL_EXSTYLE)&WS_EX_TOOLWINDOW))return TRUE;
+        RECT rect{};
+        wchar_t kind[64]{};
+        if(!GetClientRect(w,&rect) || rect.right<320 || rect.bottom<200 ||
+           !GetClassNameW(w,kind,64) || !wcscmp(kind,L"#32770"))return TRUE;
+        const auto area=1LL*rect.right*rect.bottom;
+        if(area>search.area){search.area=area;search.target=w;}
+        return TRUE;
+    },reinterpret_cast<LPARAM>(&state));
+    return state.target;
 }
 
 /// Переводит запущенную в окне игру в полноэкранное окно на её мониторе.
@@ -83,6 +106,16 @@ struct Region {
     }
 };
 
+/// После выбора окна продолжаем захват при Alt+Tab. Другое игровое окно
+/// того же процесса требует нового сеанса, например при переходе из меню.
+bool captureTarget(HWND window,unsigned pid) {
+    DWORD owner{};
+    GetWindowThreadProcessId(window,&owner);
+    if(owner!=pid || !IsWindowVisible(window) || IsIconic(window))return false;
+    auto foreground=activeGame(pid);
+    return !foreground || foreground==window;
+}
+
 struct Overlay {
     HWND handle{};
     ~Overlay() { if(handle) DestroyWindow(handle); }
@@ -126,7 +159,7 @@ void capture(std::stop_token token,unsigned pid,HWND window,rse::FrameOptions op
     auto graphics=raw.as<Direct3D11::IDirect3DDevice>();
     rse::enhance::Output output(device.get(),overlay.handle,region.box.right-region.box.left,
         region.box.bottom-region.box.top,options.detail*.01f,options.color*.01f,
-        options.edges*.01f,options.recovery*.01f,options.light*.01f,options.split,options.surface*.01f,options.glow*.01f,options.atmosphere*.01f,options.geometry*.01f,options.reconstruction,options.lumen2);
+        options.edges*.01f,options.recovery*.01f,options.light*.01f,options.split,options.surface*.01f,options.glow*.01f,options.atmosphere*.01f,options.geometry*.01f,options.reconstruction,options.lumen2,options.localLights);
     state.reconstruction=options.reconstruction==2 && !output.hasHistory()?1:options.reconstruction;
     auto pool=Direct3D11CaptureFramePool::CreateFreeThreaded(graphics,
         DirectXPixelFormat::B8G8R8A8UIntNormalized,2,size);
@@ -154,16 +187,19 @@ void capture(std::stop_token token,unsigned pid,HWND window,rse::FrameOptions op
             pair.save(context,before,after,options.directory,caption);
         } catch(...) { state.saveError=true; }
     };
-    bool held=false;
+    rse::CaptureTimer timing(pid);
+    bool held=false,wasActive=false;
     ULONGLONG retryAt=0;
     auto last=GetTickCount64(),sample=last;
     unsigned count=0;
     rate=0;
     // Не показываем старый или частично заполненный буфер при смене режима.
     unsigned settling=options.borderless?4u:0u;
-    while(!token.stop_requested() && activeGame(pid)==window) {
+    while(!token.stop_requested() && captureTarget(window,pid)) {
         finish(false);
-        bool down=(GetAsyncKeyState(VK_CONTROL)&0x8000) && (GetAsyncKeyState(VK_F10)&0x8000);
+        const bool focused=GetForegroundWindow()==window;
+        timing.active(focused);
+        bool down=focused && (GetAsyncKeyState(VK_CONTROL)&0x8000) && (GetAsyncKeyState(VK_F10)&0x8000);
         if(down && !held) requested=true;
         held=down;
         MSG msg{};
@@ -179,9 +215,10 @@ void capture(std::stop_token token,unsigned pid,HWND window,rse::FrameOptions op
                 SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE));
         }
         region=current;
+        if(!focused)wasActive=false;
         if(WaitForSingleObject(ready->get(),12)!=WAIT_OBJECT_0) {
             // При остановке источника показываем живое окно, а не застывший кадр.
-            if(visible && GetTickCount64()-last>250) {
+            if(visible && focused && wasActive && GetTickCount64()-last>500) {
                 ShowWindow(overlay.handle,SW_HIDE);
                 visible=false;
                 rate=0;
@@ -198,7 +235,7 @@ void capture(std::stop_token token,unsigned pid,HWND window,rse::FrameOptions op
         com_ptr<ID3D11Texture2D> texture;
         auto access=frame.Surface().as<::Windows::Graphics::DirectX::Direct3D11::IDirect3DDxgiInterfaceAccess>();
         check_hresult(access->GetInterface(IID_PPV_ARGS(texture.put())));
-        if(activeGame(pid)!=window) break;
+        if(!captureTarget(window,pid)) break;
         // В полноэкранном режиме захват иногда постоянно выдаёт чёрный цвет.
         // Проверяем небольшой фрагмент только при запуске или после остановки кадров.
         if(!visible) {
@@ -212,12 +249,18 @@ void capture(std::stop_token token,unsigned pid,HWND window,rse::FrameOptions op
         if(settling) { --settling; continue; }
         bool take=requested.exchange(false) && !options.split && !options.directory.empty();
         if(!(take?output.draw(texture.get(),region.box,snapshot):output.draw(texture.get(),region.box))) continue;
-        if(!visible) {
-            check_bool(SetWindowPos(overlay.handle,HWND_TOP,0,0,0,0,
-                SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_SHOWWINDOW));
+        // Не поднимаем пару окон поверх другой программы. При возврате
+        // восстанавливаем порядок даже если игра сама подняла свой HWND.
+        const bool active=GetForegroundWindow()==window;
+        const bool show=!visible || !IsWindowVisible(overlay.handle);
+        if(show || (active && !wasActive)) {
+            UINT flags=SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER|SWP_SHOWWINDOW;
+            if(!active)flags|=SWP_NOZORDER;
+            check_bool(SetWindowPos(overlay.handle,HWND_TOP,0,0,0,0,flags));
             sample=GetTickCount64();
             visible=true;
         }
+        wasActive=active;
         state.reconstruction=options.reconstruction==2 && !output.usedTemporal()?1:options.reconstruction;
         state.neural=output.usedNeural();
         state.width=region.box.right-region.box.left;
@@ -257,18 +300,18 @@ void rse::WindowEnhancer::start(unsigned pid,FrameOptions options) {
             HWND fitted{},failedWindow{};
             unsigned retries=0;
             while(!token.stop_requested()) {
-                if(auto target=activeGame(pid)) {
+                if(auto target=initialTarget(pid)) {
                     if(options.borderless && fitted!=target) {
                         // Игра создаёт окно до инициализации рендера. Сначала ждём
                         // стабилизации размера, затем один раз подгоняем окно.
                         RECT before{},after{};
                         GetClientRect(target,&before);
                         Sleep(280);
-                        if(activeGame(pid)!=target || !GetClientRect(target,&after) ||
+                        if(initialTarget(pid)!=target || !GetClientRect(target,&after) ||
                            !EqualRect(&before,&after) || after.right<640 || after.bottom<480) continue;
                         if(fitMonitor(target,false)) {
                             Sleep(220);
-                            if(activeGame(pid)!=target) continue;
+                            if(initialTarget(pid)!=target) continue;
                             fitMonitor(target,true);
                             Sleep(180);
                         }
@@ -280,17 +323,21 @@ void rse::WindowEnhancer::start(unsigned pid,FrameOptions options) {
                         failedWindow=target;
                     }
                     try {
-                        if(retries>=3){Sleep(200);continue;}
+                        // Даже после долгого сброса устройства повторяем попытки.
+                        if(retries>=3){
+                            for(int i=0;i<10 && !token.stop_requested() && initialTarget(pid)==target;++i)Sleep(100);
+                            if(token.stop_requested() || initialTarget(pid)!=target)continue;
+                        }
                         failure=0;
                         capture(token,pid,target,options,frames,visible,rate,requested,*this);
                         retries=0;
                     }
                     catch(const winrt::hresult_error& error) {
                         visible=false;
-                        if(activeGame(pid)==target){
+                        if(initialTarget(pid)==target){
                             // На смене заставки движок может пересоздать поверхность захвата.
                             failure=error.code().value;
-                            ++retries;
+                            if(retries<3)++retries;
                             Sleep(180);
                         }
                     }

@@ -16,6 +16,8 @@
 #include <winrt/Windows.System.h>
 #include <winrt/Microsoft.UI.Xaml.Input.h>
 #include "dashboard.hpp"
+#include "library_order.hpp"
+#include "library_filters.hpp"
 #include "graphics_presets.hpp"
 #include "localization.hpp"
 #include "steam_library.hpp"
@@ -44,16 +46,21 @@ void Dashboard::selectFirstGame() {
     auto welcome=root.FindName(L"Welcome").as<NavigationViewItem>();
     for(unsigned i=0;i<library.games.size();++i) {
         const auto& game=library.games[i];
-        if(game.available && game.selectionKey()==library.lastGame) {
+        if(game.available && (library.librarySources & rse::sourceOf(game)) && game.selectionKey()==library.lastGame) {
             openGame(i);
             welcome.Visibility(Visibility::Collapsed);
             return;
         }
     }
     for(unsigned i=0;i<library.games.size();++i) {
-        if(!library.games[i].available) continue;
+        if(!library.games[i].available || !(library.librarySources & rse::sourceOf(library.games[i]))) continue;
         openGame(i);
         welcome.Visibility(Visibility::Collapsed);
+        return;
+    }
+    for(unsigned i=0;i<library.games.size();++i)if(library.games[i].available){
+        openGame(i);
+        showHome();
         return;
     }
     selected=0;
@@ -177,32 +184,67 @@ void Dashboard::setupLibrary(HWND owner) {
             root.FindName(L"Welcome").as<NavigationViewItem>().Visibility(Visibility::Collapsed);
         } catch(const hresult_error& e) { report(e); }
     };
-    auto steam=root.FindName(L"SteamLibrary").as<Button>().Flyout();
-    auto list=root.FindName(L"SteamList").as<ComboBox>();
+    auto steam=root.FindName(L"SteamLibrary").as<NavigationViewItem>();
+    auto list=root.FindName(L"SteamList").as<ListView>();
     auto button=root.FindName(L"AddSteam").as<Button>();
-    auto entries=std::make_shared<std::vector<rse::steam::Entry>>();
-    auto gog=root.FindName(L"GogSource").as<RadioButton>();
+
+    // Для локальной игры id указывает на профиль, для магазина — на товар.
+    struct InstalledRow {unsigned source,id;std::wstring title;std::filesystem::path folder;};
+    auto entries=std::make_shared<std::vector<InstalledRow>>();
     auto file=root.FindName(L"GogFile").as<Button>();
-    auto refresh=[this,entries,list,report,gog,file](auto&&,auto&&){
-        const bool fromGog=gog.IsChecked().Value();
-        file.Visibility(fromGog?Visibility::Visible:Visibility::Collapsed);
+    auto order=root.FindName(L"ImportOrder").as<ComboBox>();
+    for(unsigned i=2;i<=4;++i)order.Items().Append(box_value(hstring(rse::orderTitle(i))));
+    order.SelectedIndex(library.importSort-2);
+    auto refresh=[this,entries,list,report,file](){
+        const auto mask=library.importSources;
+        root.FindName(L"ImportSources").as<DropDownButton>().Content(box_value(hstring(rse::sourceTitle(mask))));
+        file.Visibility(mask&rse::GogSource?Visibility::Visible:Visibility::Collapsed);
         list.Items().Clear();
         entries->clear();
-        try {
-            if(fromGog) {
-                for(auto& game:rse::gog::installed())entries->push_back({game.id,game.title,game.exe});
-            } else *entries=rse::steam::installed();
+        if(mask&rse::LocalSource){
+            for(unsigned i=0;i<library.games.size();++i){
+                const auto& game=library.games[i];
+                if(game.available && rse::sourceOf(game)==rse::LocalSource)
+                    entries->push_back({rse::LocalSource,i,game.name,game.executable});
+            }
         }
-        catch(const hresult_error& e) { report(e); }
-        for(const auto& entry:*entries) list.Items().Append(box_value(hstring(entry.title)));
-        root.FindName(L"SteamInfo").as<TextBlock>().Text(entries->empty()?
-            rse::i18n::label(L"No completed installations found."):fromGog?L"GOG · EXE":rse::i18n::label(L"Uses Steam to launch. No game files are copied."));
+        if(mask&rse::SteamSource){
+            try{for(auto& game:rse::steam::installed())entries->push_back({rse::SteamSource,game.appId,game.title,game.folder});}
+            catch(const hresult_error& e){report(e);}
+        }
+        if(mask&rse::GogSource){
+            try{for(auto& game:rse::gog::installed())entries->push_back({rse::GogSource,game.id,game.title,game.exe});}
+            catch(const hresult_error& e){report(e);}
+        }
+        std::stable_sort(entries->begin(),entries->end(),[this](const InstalledRow& a,const InstalledRow& b){
+            return rse::libraryBefore(a.title,a.source,b.title,b.source,library.importSort);
+        });
+        for(const auto& entry:*entries)list.Items().Append(box_value(hstring(entry.title+L" · "+rse::sourceTitle(entry.source))));
+        auto info=root.FindName(L"SteamInfo").as<TextBlock>();
+        list.Visibility(entries->empty()?Visibility::Collapsed:Visibility::Visible);
+        info.Text(rse::i18n::label(L"No completed installations found."));
+        info.Visibility(entries->empty()?Visibility::Visible:Visibility::Collapsed);
     };
-    steam.Opening(refresh);
-    gog.Checked(refresh);
-    gog.Unchecked(refresh);
-    file.Click([owner,steam,add,report](auto&&,auto&&){
-        steam.Hide();
+    nav.SelectionChanged([refresh,steam](auto&&,NavigationViewSelectionChangedEventArgs const& args){
+        if(args.SelectedItem()==steam)refresh();
+    });
+    rse::bindSources(root.FindName(L"ImportFilters").as<StackPanel>(),library.importSources,[this,report,refresh](unsigned mask){
+        const auto previous=library.importSources;
+        library.importSources=mask;
+        try{library.save();}
+        catch(const hresult_error& e){library.importSources=previous;report(e);return false;}
+        refresh();
+        return true;
+    });
+    order.SelectionChanged([this,report,refresh](auto&& sender,auto&&){
+        const auto index=sender.template as<ComboBox>().SelectedIndex();
+        if(index<0)return;
+        library.importSort=index+2;
+        try{library.save();}catch(const hresult_error& e){report(e);}
+        refresh();
+    });
+    file.Click([owner,add,report](auto&&,auto&&){
+
         try {
             auto path=chooseGog(owner);
             if(path.empty())return;
@@ -211,14 +253,20 @@ void Dashboard::setupLibrary(HWND owner) {
         } catch(const hresult_error& e){report(e);}
     });
     button.IsEnabled(false);
-    list.SelectionChanged([list,button](auto&&,auto&&){button.IsEnabled(list.SelectedIndex()>=0);});
-    button.Click([entries,add,list,steam,gog](auto&&,auto&&){
+    list.SelectionChanged([entries,button](auto&& sender,auto&&){
+        const auto i=static_cast<size_t>(sender.template as<ListView>().SelectedIndex());
+        button.IsEnabled(i<entries->size());
+        const bool local=i<entries->size() && entries->at(i).source==rse::LocalSource;
+        button.Content(box_value(hstring(rse::i18n::label(local?L"Open profile":L"Add to library"))));
+    });
+    button.Click([this,entries,add,list,search](auto&&,auto&&){
         auto selectedIndex=static_cast<size_t>(list.SelectedIndex());
         if(selectedIndex>=entries->size()) return;
         const auto& entry=entries->at(selectedIndex);
-        steam.Hide();
-        if(gog.IsChecked().Value())add(entry.folder,0,entry.title,entry.appId);
-        else add(entry.folder,entry.appId,entry.title);
+
+        if(entry.source==rse::LocalSource){search.Text(L"");openGame(entry.id);}
+        else if(entry.source==rse::GogSource)add(entry.folder,0,entry.title,entry.id);
+        else add(entry.folder,entry.id,entry.title);
     });
     auto choose=[owner,report,add](auto&&,auto&&){
         try {
@@ -230,9 +278,9 @@ void Dashboard::setupLibrary(HWND owner) {
         Windows::Foundation::Uri(L"file:///"+(library.paths.resources/L"RSE.png").generic_wstring())));
     shortcut(VirtualKey::O,[this,choose]{ if(!preparation.valid()) choose(nullptr,nullptr); });
     root.FindName(L"WelcomeAdd").as<Button>().Click(choose);
-    root.FindName(L"WelcomeSteam").as<Button>().Flyout(steam);
-    root.FindName(L"AddGame").as<Button>().Click([steam,choose](auto&&,auto&&){
-        steam.Hide();
+    root.FindName(L"WelcomeSteam").as<Button>().Click([nav,steam](auto&&,auto&&){nav.SelectedItem(steam);});
+    root.FindName(L"AddGame").as<Button>().Click([choose](auto&&,auto&&){
+
         choose(nullptr,nullptr);
     });
     root.FindName(L"RenameGame").as<Button>().Click([this,report](auto&&,auto&&){

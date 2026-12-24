@@ -22,7 +22,8 @@ namespace fs=std::filesystem;
 
 void Dashboard::setupGallery() {
     root.FindName(L"TestScene").as<Button>().Click([this](auto&&,auto&&){launch(true);});
-    root.FindName(L"ComparePanel").as<Expander>().Expanding([this](auto&&,auto&&){
+    root.FindName(L"TabPage4").as<StackPanel>().RegisterPropertyChangedCallback(UIElement::VisibilityProperty(),[this](auto&&,auto&&){
+        if(root.FindName(L"TabPage4").as<StackPanel>().Visibility()!=Visibility::Visible)return;
         if(galleryDirty) loadGallery();
     });
     root.FindName(L"Pairs").as<ComboBox>().SelectionChanged([this](auto&&,auto&&){

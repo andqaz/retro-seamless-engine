@@ -12,6 +12,13 @@
 #endif
 
 class RseD3d {
+#ifdef RSE_WIN32_LAYER
+    // В нативном D3D7 копии RSE размещаются сверх видимых игре 64 МиБ.
+    // Оставляем место для mip-уровней и буферов кадра помимо кеша апскейла.
+    static constexpr unsigned resourceBudget = 256u << 20;
+#else
+    static constexpr unsigned resourceBudget = VbeDisplay::adapterBytes;
+#endif
     template <class T> using Ref = Microsoft::WRL::ComPtr<T>;
     Ref<IDirect3D9Ex> api_;
     Ref<IDirect3DDevice9Ex> device_;

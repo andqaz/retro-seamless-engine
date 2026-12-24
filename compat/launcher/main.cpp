@@ -36,6 +36,7 @@ namespace {
 rse::LibraryInstance libraryInstance;
 int initialWidth=1160;
 unsigned previewId{};
+bool homeRequested{};
 LRESULT CALLBACK bounds(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR) {
     if(msg==WM_GETMINMAXINFO) {
         auto result=DefSubclassProc(hwnd,msg,wp,lp);
@@ -76,6 +77,7 @@ struct App : ApplicationT<App,Markup::IXamlMetadataProvider> {
 #else
         window.Activate();
         libraryInstance.publish(hwnd);
+        if(homeRequested)panel.showHome();
         if(previewId)panel.previewSteam(previewId);
 #endif
         if(initialWidth!=560 && panel.windowMode()==2) ShowWindow(hwnd,SW_MAXIMIZE);
@@ -86,6 +88,7 @@ struct App : ApplicationT<App,Markup::IXamlMetadataProvider> {
 };
 }
 int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR args,int) {
+    homeRequested=args && !wcscmp(args,L"--home");
     if(args && !wcscmp(args,L"--compact")) initialWidth=560;
     if(args && !wcscmp(args,L"--preview=70"))previewId=70;
     if(args && !wcscmp(args,L"--preview=10"))previewId=10;

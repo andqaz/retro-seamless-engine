@@ -52,6 +52,7 @@ class PortableTests(unittest.TestCase):
             "README.txt",
             "components.json",
             "licenses/SDL3.txt",
+            "licenses/EmperorReborn.txt",
             "licenses/WindowsAppRuntime-license.txt",
             "licenses/WindowsAppRuntime-NOTICE.txt",
             "Microsoft.UI.Xaml/Assets/map.html",
