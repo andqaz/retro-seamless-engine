@@ -7,6 +7,8 @@
 #include <string>
 
 namespace rse::art {
+/// Загружает ограниченный по размеру ответ HTTPS без cookies и перенаправлений.
+mesh::Bytes get(const wchar_t* host,const std::wstring& path,size_t limit);
 /// Запись магазина без локальных путей и сведений об аккаунте.
 struct Match { unsigned id; std::wstring title; };
 /// Одно или два доступных изображения выбранной игры.

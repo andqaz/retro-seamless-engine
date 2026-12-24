@@ -110,8 +110,9 @@ R"NN(
 }
 )NN"
 #include "irradiance.inc"
+#include "screen_transport.inc"
 R"NN(
-struct Result { float4 surface:SV_Target0;float4 flow:SV_Target1;float4 scene:SV_Target2;float4 energy:SV_Target3; };
+struct Result { float4 surface:SV_Target0;float4 flow:SV_Target1;float4 scene:SV_Target2;float4 energy:SV_Target3; float4 normalRM:SV_Target4; float4 lightField:SV_Target5; };
 Result main(float4 pos:SV_Position) {
     float2 uv=pos.xy/ceil(round(1./scale.xy)*.25);
     float3 center=color(uv);
@@ -125,7 +126,11 @@ Result main(float4 pos:SV_Position) {
 R"NN(
     o0=saturate(o0);o1=saturate(o1);
     Result result;
-    result.energy=irradiance(uv,y(current.SampleLevel(smoothSampler,uv,4).rgb));
+    float roughness=clamp(.74+.19*o1.x+.12*o0.z-.49*o1.z-.16*o0.w,.24,.96);
+    result.normalRM=float4(.5,.5,1.,0.);
+    result.lightField=float4(.5,.5,0.,0.);
+    [branch] if(options.w>0.)result.energy=screenTransport(uv,mean,nearY,farY,o0.y,o1.z,roughness,result.normalRM,result.lightField);
+    else result.energy=irradiance(uv,y(current.SampleLevel(smoothSampler,uv,4).rgb));
     result.scene=sceneResponse(center,uv,nearY);
     float skin=o0.z,hair=o0.w,cloth=o1.x,leaf=o1.y,metal=o1.z;
     // Мягкое рассеяние на коже и узкие блики волокон. Материалы

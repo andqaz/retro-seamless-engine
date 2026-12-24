@@ -61,7 +61,7 @@ struct Game : rse::VisualSettings {
             std::filesystem::is_regular_file(executable.parent_path()/L"valve/liblist.gam",ec);
     }
     /// Разрешает захват окна, когда игра не запрашивает эксклюзивный вывод.
-    bool captureFrames() const {return enhance && windowFilter && screenMode!=rse::ScreenMode::Fullscreen;}
+    bool captureFrames() const {return quality!=rse::Quality::Textures && enhance && windowFilter && screenMode!=rse::ScreenMode::Fullscreen;}
     /// Сохраняет прежний автоматический режим для портативных движков.
     bool fullscreen(rse::Extent size) const {
         auto desktop=rse::desktopSize();
@@ -76,6 +76,7 @@ struct Game : rse::VisualSettings {
     // Для Steam хранится каталог установки, для остальных игр — сам EXE.
     std::filesystem::path executable{};
     unsigned steamId{};
+    unsigned gogId{};
     bool officialModels{}; // Запрос пакета независим от профиля экранных эффектов.
     int modelQuality{}; // Отдельный от экранных эффектов режим локальной копии.
     // Стабильный идентификатор каталога локальных снимков, включая старые галереи.
@@ -105,6 +106,7 @@ class GameLibrary {
     HANDLE process{};
     ULONGLONG launchDeadline{};
     bool steamStarted{};
+    bool originalMesh{};
     void endSession();
     bool findGameWindow();
     void start(unsigned index,const std::filesystem::path& exe,const std::wstring& args,wchar_t* env,bool original=false);
@@ -164,11 +166,17 @@ public:
     /// Сохраняет пользовательские настройки рядом с игровой библиотекой.
     void save() const;
     /// Запускает подготовленную копию с локальными драйверами или сообщает об ошибке.
-    void run(unsigned index,bool showcase=false);
+    void run(unsigned index,bool showcase=false,bool skipModels=false);
     /// Запускает выбранный локальный EXE без настроек и модулей RSE.
     void runOriginal(unsigned index);
     /// Возвращает true, пока выполняется запуск.
     bool running();
+    /// Отправляет WM_CLOSE видимому окну активной игры, сохраняя штатный диалог выхода.
+    bool requestClose();
+    /// Идентификатор активной игры для проверки после диалога подтверждения.
+    DWORD gamePid() const {return process?GetProcessId(process):0;}
+    /// Завершает только подтверждённый процесс, если он ещё принадлежит этому сеансу.
+    bool forceClose(DWORD confirmed);
     /// Постоянный каталог пар, независимый от переименования или порядка игр.
     std::filesystem::path comparisons(unsigned index) const;
     /// Возвращает локальную миниатюру игрового процесса или штатную обложку.

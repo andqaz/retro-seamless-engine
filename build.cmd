@@ -17,6 +17,8 @@ call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat"
 if errorlevel 1 goto failed
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File compat\launcher\build.ps1 %RSE_FLAGS%
 if errorlevel 1 goto failed
+if defined RSE_FLAGS python -m compat.tools.ironwail
+if errorlevel 1 goto failed
 if defined RSE_FLAGS python -m compat.tools.portable
 if errorlevel 1 goto failed
 popd

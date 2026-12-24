@@ -46,7 +46,7 @@ Job plan(const Game& game,const fs::path& root) {
     if(game.id==L"generals" || game.id==L"zero") {
         if(game.network.join)return {};
         job.source=root/L"user-data/compat"/game.id;
-        job.dest=root/L"user-data/geometry"/(std::to_wstring(job.level)+L"-w3d")/game.id;
+        job.dest=root/L"user-data/geometry"/(std::to_wstring(job.level)+(game.id==L"generals"?L"-w3d-v2":L"-w3d"))/game.id;
         job.exe=job.dest/(game.id==L"generals"?L"game.dat":L"generalszh.exe");
         return job;
     }
@@ -59,7 +59,7 @@ Job plan(const Game& game,const fs::path& root) {
     }
     if(game.id==L"emperor") {
         job.source=root/L"user-data/compat"/game.id;
-        job.dest=root/L"user-data/geometry"/game.id/(job.level==4?L"4-motion":std::to_wstring(job.level));
+        job.dest=root/L"user-data/geometry"/game.id/(job.level==4?L"4-motion-v2":std::to_wstring(job.level));
         job.exe=job.dest/L"Emperor.exe";
         return job;
     }

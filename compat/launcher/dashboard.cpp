@@ -24,8 +24,11 @@
 #include <sstream>
 #include <algorithm>
 #include "dashboard.hpp"
+#include "classic_quake.hpp"
 #include "localization.hpp"
 #include "geometry_job.hpp"
+#include "steam_library.hpp"
+#include "../bsp/cache.hpp"
 
 using namespace winrt;
 using namespace Microsoft::UI::Xaml;
@@ -113,7 +116,24 @@ void Dashboard::setup(Window const &window) {
             get<TextBlock>(root,L"Hint").Text(rse::i18n::label(L"Could not export this recording."));
         }
     });
-    get<Button>(root,L"Play").Click([this](auto&&,auto&&){
+    get<Button>(root,L"Play").Click([this,owner,last=DWORD{}](auto&&,auto&&) mutable {
+        if(library.active>=0){
+            if(library.running() && library.active==(preparedIndex>=0?preparedIndex:int(selected))){
+                const DWORD pid=library.gamePid();
+                if(pid && last==pid){
+                    const auto question=rse::i18n::label(L"Force close the game? Unsaved progress will be lost.");
+                    if(MessageBoxW(owner,question,L"RSE",MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)==IDYES &&
+                       !library.forceClose(pid))profileMessage(rse::i18n::label(L"Close the game first."),true);
+                    last=0;
+                }else{
+                    last=pid;
+                    if(!library.requestClose())profileMessage(rse::i18n::label(L"Close the game first."),true);
+                }
+            }
+            refresh();
+            return;
+        }
+        last=0;
         if(preparedIndex>=0) beginPreparation();
         else launch();
     });
@@ -244,7 +264,7 @@ void Dashboard::select(unsigned index) {
         if(!library.installed(index))
             profileMessage(g.steamId?rse::i18n::label(L"Steam installation not found. Rescan after moving or reinstalling the game."):
                 rse::i18n::label(L"Game file not found. Locate the EXE to keep your settings and screenshots."),true);
-        get<TextBlock>(root,L"LocalType").Text(g.steamId?rse::i18n::label(L"Steam game"):rse::i18n::label(L"Local game"));
+        get<TextBlock>(root,L"LocalType").Text(g.gogId?L"GOG":g.steamId?rse::i18n::label(L"Steam game"):rse::i18n::label(L"Local game"));
         get<TextBlock>(root,L"LocalPath").Text(g.executable.wstring());
         get<TextBox>(root,L"LocalName").Text(g.name);
     }
@@ -293,15 +313,40 @@ void Dashboard::previewSteam(unsigned appId) {
     profileMessage(rse::i18n::label(L"Steam installation not found. Rescan after moving or reinstalling the game."),true);
 }
 
-void Dashboard::launch(bool showcase,bool prepared) {
+void Dashboard::launch(bool showcase,bool prepared,bool skipModels) {
     if(preparation.valid() || library.running())return;
-    if(!prepared && library.games.at(selected).modelQuality) {
+    const auto& profile=library.games.at(selected);
+    if(profile.steamId && !prepared){
+        try{
+            if(!rse::steam::matchesInstallation(profile.steamId,profile.executable)){
+                profileMessage(rse::i18n::label(L"Steam game unavailable. Use Rescan Steam to locate the current installation."),true);
+                return;
+            }
+        }catch(const std::exception&){
+            profileMessage(rse::i18n::label(L"Steam game unavailable. Use Rescan Steam to locate the current installation."),true);
+            return;
+        }
+    }
+    const auto lighting=rse::bsp::cache(library.base/L"user-data/compat"/profile.id,profile);
+    const bool classic=profile.enhance && rse::classic::matches(profile);
+    const bool bake=classic || (lighting.version && !lighting.ready());
+    if(!prepared && (profile.modelQuality || bake)) {
         try {
             auto job=rse::geometry::plan(library.games.at(selected),library.base);
-            if(job.level) {
+            if(job.level || bake) {
                 progress=std::make_shared<rse::CopyProgress>();
                 progress->buildingModels=true;
-                preparation=std::async(std::launch::async,[job]{init_apartment();rse::geometry::build(job);});
+                preparation=std::async(std::launch::async,[job,lighting,bake,classic,game=profile,
+                    base=library.base,port=library.paths.modules.parent_path()/L"ports/quake"]() mutable {
+                    init_apartment();
+                    if(job.level)rse::geometry::build(job);
+                    if(classic){
+                        auto dir=rse::classic::folder(game,base);
+                        rse::classic::prepare(game,dir,port);
+                        rse::classic::configure(game);
+                        rse::bsp::cache(dir,game).prepare();
+                    }else if(bake)lighting.prepare();
+                });
                 geometryPending=true;
                 geometryShowcase=showcase;
                 get<NavigationView>(root,L"Nav").IsEnabled(false);
@@ -319,7 +364,8 @@ void Dashboard::launch(bool showcase,bool prepared) {
             if(std::filesystem::exists(previous,ec) && std::filesystem::file_size(previous,ec)>16 && !ec)
                 library.exportRecording(selected);
         }
-        library.run(selected,showcase);
+        library.run(selected,showcase,skipModels);
+        if(skipModels)profileMessage(rse::i18n::label(L"No compatible models were found. Original models are still available."),true);
         history();
         refresh();
     }
@@ -388,11 +434,16 @@ void Dashboard::refresh() {
     auto remove=get<Button>(root,L"RemoveGame");
     remove.Visibility(library.games[selected].external()?Visibility::Visible:Visibility::Collapsed);
     remove.IsEnabled(!busy && !preparation.valid());
-    get<Button>(root,L"Play").IsEnabled(!busy);
+    const bool stop=busy && library.gamePid() && library.active==(preparedIndex>=0?preparedIndex:int(selected));
+    get<Button>(root,L"Play").IsEnabled(!busy || stop);
+    get<Shapes::Path>(root,L"PlayIcon").Visibility(stop?Visibility::Collapsed:Visibility::Visible);
+    get<FontIcon>(root,L"StopIcon").Visibility(stop?Visibility::Visible:Visibility::Collapsed);
     get<Button>(root,L"LaunchOriginal").IsEnabled(!busy);
     get<Button>(root,L"TestScene").IsEnabled(!busy);
-    const auto label=busy?rse::i18n::label(L"Game running"):preparedIndex>=0?
+    const auto label=stop?rse::i18n::label(L"Close game"):busy?rse::i18n::label(L"Game running"):preparedIndex>=0?
+        installation.id==L"quake"?rse::i18n::label(L"Play with Ironwail"):
         (library.games[preparedIndex].available?rse::i18n::label(L"Play prepared copy"):rse::i18n::label(L"Prepare & play")):
+        library.games[selected].enhance && rse::classic::matches(library.games[selected])?rse::i18n::label(L"Play with Ironwail"):
         library.games[selected].steamId?rse::i18n::label(L"Play via Steam"):rse::i18n::label(L"Launch game");
     get<TextBlock>(root,L"PlayLabel").Text(label);
     Automation::AutomationProperties::SetName(get<Button>(root,L"Play"),label);

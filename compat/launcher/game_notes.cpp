@@ -2,12 +2,16 @@
  * Описания из магазина Steam и подсказки для оценки обработки RSE.
  * Текущий профиль отделён от параметров ранее записанных снимков.
  */
+#include "gog_art.hpp"
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include "dashboard.hpp"
 #include "localization.hpp"
 #include "steam_art.hpp"
 #include <map>
+#include <fstream>
+#include <winrt/Microsoft.UI.Xaml.Media.Imaging.h>
+#include <winrt/Windows.Foundation.Collections.h>
 
 namespace {
 // Обращения к кешу и элементам WinUI выполняются только в UI-потоке.
@@ -68,7 +72,35 @@ void Dashboard::describeGame() {
         inspect=note.inspect;
         break;
     }
-    showStory(root.FindName(L"GameStory").as<TextBlock>(),game.steamId);
+    auto story=root.FindName(L"GameStory").as<TextBlock>();
+    auto gogScreens=root.FindName(L"GogScreens").as<StackPanel>();
+    using winrt::Microsoft::UI::Xaml::Visibility;
+    gogScreens.Visibility(Visibility::Collapsed);
+    gogScreens.Children().Clear();
+    if(!game.gogId)showStory(story,game.steamId);
+    else {
+        story.Tag(nullptr);
+        story.Visibility(Visibility::Collapsed);
+        story.Text(L"");
+        auto dir=rse::gog::cache(library.base,game.gogId);
+        std::ifstream input(dir/(rse::i18n::languageCode()+L".txt"),std::ios::binary);
+        std::string text;
+        if(input && std::getline(input,text) && !text.empty()) {
+            story.Text(winrt::to_hstring(text));
+            story.Visibility(Visibility::Visible);
+        }
+        if(library.showCovers)for(unsigned n=0;n<3;++n) {
+            auto file=dir/(std::to_wstring(n)+L".jpg");
+            std::error_code ec;
+            if(!std::filesystem::is_regular_file(file,ec))continue;
+            Image image;
+            image.MaxHeight(260);
+            image.Source(winrt::Microsoft::UI::Xaml::Media::Imaging::BitmapImage(
+                winrt::Windows::Foundation::Uri(L"file:///"+file.generic_wstring())));
+            gogScreens.Children().Append(image);
+            gogScreens.Visibility(Visibility::Visible);
+        }
+    }
     root.FindName(L"CompareNotes").as<TextBlock>().Text(rse::i18n::label(inspect));
     std::wstring text=rse::i18n::label(L"Current profile");
     if(!game.enhance) text+=L" · Original output";

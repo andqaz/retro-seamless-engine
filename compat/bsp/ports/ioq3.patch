@@ -1,0 +1,143 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 4f0f8be..643464f 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -107 +107,7 @@ include(post_configure)
+ include(installer)
++
++enable_language(CXX)
++set(RSE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../compat/bsp")
++target_sources(renderer_opengl1 PRIVATE "${RSE_DIR}/pose.cpp" "${RSE_DIR}/probe.cpp")
++target_include_directories(renderer_opengl1 PRIVATE "${RSE_DIR}")
++set_source_files_properties("${RSE_DIR}/pose.cpp" "${RSE_DIR}/probe.cpp" PROPERTIES COMPILE_OPTIONS "/std:c++20;/EHsc;/D_CRT_SECURE_NO_WARNINGS")
+diff --git a/code/renderergl1/tr_backend.c b/code/renderergl1/tr_backend.c
+index ed06d14..82ddf29 100644
+--- a/code/renderergl1/tr_backend.c
++++ b/code/renderergl1/tr_backend.c
+@@ -1 +1,3 @@
++#include "pose.h"
++void RsePresent(void);
+ /*
+@@ -920,3 +922,9 @@ const void	*RB_DrawSurfs( const void *data ) {
+ 	backEnd.refdef = cmd->refdef;
+-	backEnd.viewParms = cmd->viewParms;
++	if(!(cmd->refdef.rdflags & RDF_NOWORLDMODEL) && !cmd->viewParms.isPortal){
++        vec3_t right;
++        VectorScale(cmd->refdef.viewaxis[1],-1,right);
++        RseView(cmd->refdef.vieworg,cmd->refdef.viewaxis[0],right,cmd->refdef.viewaxis[2],cmd->refdef.fov_x,cmd->refdef.fov_y);
++    for(int j=0;j<cmd->refdef.num_dlights;j++)RseEmitter(cmd->refdef.dlights[j].origin,cmd->refdef.dlights[j].radius,cmd->refdef.dlights[j].color);
++    }
++    backEnd.viewParms = cmd->viewParms;
+ 
+@@ -1093,3 +1101,3 @@ const void	*RB_SwapBuffers( const void *data ) {
+ 
+-	GLimp_EndFrame();
++	{ RsePresent(); GLimp_EndFrame(); }
+ 
+diff --git a/code/renderergl1/tr_bsp.c b/code/renderergl1/tr_bsp.c
+index 243c5dd..c964f4d 100644
+--- a/code/renderergl1/tr_bsp.c
++++ b/code/renderergl1/tr_bsp.c
+@@ -1 +1,2 @@
++#include "pose.h"
+ /*
+@@ -1814,3 +1815,4 @@ void RE_LoadWorldMap( const char *name ) {
+ 	// load it
+-    ri.FS_ReadFile( name, &buffer.v );
++    int rseBytes=ri.FS_ReadFile( name, &buffer.v );
++    RseMap(buffer.v,rseBytes);
+ 	if ( !buffer.b ) {
+diff --git a/code/renderergl1/tr_light.c b/code/renderergl1/tr_light.c
+index 3eac053..695f67f 100644
+--- a/code/renderergl1/tr_light.c
++++ b/code/renderergl1/tr_light.c
+@@ -24,2 +24,3 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
+ #include "tr_local.h"
++#include "pose.h"
+ 
+@@ -355,3 +356,19 @@ void R_SetupEntityLighting( const trRefdef_t *refdef, trRefEntity_t *ent ) {
+ 
+-	// clamp ambient
++	if(!(refdef->rdflags & RDF_NOWORLDMODEL)){
++        float tint[3],axis[3];
++        RseIrradiance(lightOrigin);
++        for(int j=0;j<refdef->num_dlights;j++){
++            dlight_t *l=&refdef->dlights[j];
++            RseFlash(l->origin,l->radius,l->color);
++        }
++        if(RseResolve(tint,axis)){
++            float power=VectorLength(lightDir);
++            for(int j=0;j<3;j++){
++                lightDir[j]=.46f*lightDir[j]+.54f*power*axis[j];
++                ent->ambientLight[j]*=.86f+.05f*j;
++                ent->directedLight[j]*=1.20f*tint[j];
++            }
++        }
++    }
++    // clamp ambient
+ 	for ( i = 0 ; i < 3 ; i++ ) {
+diff --git a/code/renderergl1/tr_mesh.c b/code/renderergl1/tr_mesh.c
+index 4cdd9fc..73af323 100644
+--- a/code/renderergl1/tr_mesh.c
++++ b/code/renderergl1/tr_mesh.c
+@@ -395,3 +395,3 @@ void R_AddMD3Surfaces( trRefEntity_t *ent ) {
+ 		// projection shadows work fine with personal models
+-		if ( r_shadows->integer == 3
++		if ( !personalModel && r_shadows->integer == 3
+ 			&& fogNum == 0
+diff --git a/code/renderergl1/tr_shade.c b/code/renderergl1/tr_shade.c
+index 9d1fdc8..92b8ffd 100644
+--- a/code/renderergl1/tr_shade.c
++++ b/code/renderergl1/tr_shade.c
+@@ -1 +1,2 @@
++#include "pose.h"
+ /*
+@@ -611,2 +612,3 @@ ComputeColors
+ */
++static int rseOpacity=-1;
+ static void ComputeColors( shaderStage_t *pStage )
+@@ -941,2 +943,3 @@ static void RB_IterateStagesGeneric( shaderCommands_t *input )
+ 		ComputeColors( pStage );
++        if(rseOpacity>=0)for(int j=0;j<tess.numVertexes;j++)memset(tess.svars.colors[j],rseOpacity,3);
+ 		ComputeTexCoords( pStage );
+@@ -968,3 +971,3 @@ static void RB_IterateStagesGeneric( shaderCommands_t *input )
+ 
+-			GL_State( pStage->stateBits );
++			GL_State( rseOpacity>=0 ? (GLS_SRCBLEND_ZERO|GLS_DSTBLEND_ONE_MINUS_SRC_COLOR) : pStage->stateBits );
+ 
+@@ -1287,2 +1290,3 @@ void RB_StageIteratorLightmappedMultitexture( void ) {
+ */
++#include "arena.inc"
+ void RB_EndSurface( void ) {
+@@ -1324,3 +1328,3 @@ void RB_EndSurface( void ) {
+ 	//
+-	tess.currentStageIteratorFunc();
++	if(tess.shader==tr.projectionShadowShader)RseProjection();else tess.currentStageIteratorFunc();
+ 
+diff --git a/code/renderergl1/tr_shade_calc.c b/code/renderergl1/tr_shade_calc.c
+index d087c4d..2d946b7 100644
+--- a/code/renderergl1/tr_shade_calc.c
++++ b/code/renderergl1/tr_shade_calc.c
+@@ -1093,3 +1093,4 @@ static void RB_CalcDiffuseColor_scalar( unsigned char *colors )
+ 	ent = backEnd.currentEntity;
+-	ambientLightInt = ent->ambientLightInt;
++	int incidentShading=getenv("RSE_POSE")!=NULL;
++    ambientLightInt = ent->ambientLightInt;
+ 	VectorCopy( ent->ambientLight, ambientLight );
+@@ -1104,2 +1105,16 @@ static void RB_CalcDiffuseColor_scalar( unsigned char *colors )
+ 		incoming = DotProduct (normal, lightDir);
++        if(incidentShading && incoming>0){
++            vec3_t eye,halfDir;
++            VectorSubtract(backEnd.or.viewOrigin,v,eye);
++            VectorNormalizeFast(eye);
++            VectorAdd(eye,lightDir,halfDir);
++            if(DotProduct(halfDir,halfDir)>.0001f){
++                VectorNormalizeFast(halfDir);
++                float gloss=DotProduct(normal,halfDir);
++                if(gloss>0){
++                    gloss*=gloss;gloss*=gloss;gloss*=gloss;gloss*=gloss;
++                    incoming+=.21f*gloss*incoming;
++                }
++            }
++        }
+ 		if ( incoming <= 0 ) {

@@ -36,6 +36,8 @@ try {
     if ($LASTEXITCODE) {throw "Classic lighting build failed"}
     & cl /I. /nologo /W4 /WX /wd4191 /utf-8 /O2 /MT /EHsc /std:c++17 /LD "$PSScriptRoot/goldsrc/client.cpp" "$PSScriptRoot/enhance/material_gl.cpp" projection_mask.obj /Fe:rseStudio.dll /link /noimplib opengl32.lib user32.lib gdi32.lib
     if ($LASTEXITCODE) {throw "Studio adapter build failed"}
+    & cl /nologo /W4 /WX /wd4191 /utf-8 /O2 /MT /EHsc /std:c++17 /LD "$PSScriptRoot/sdl_depth.cpp" /Fe:rseDepth32.dll /link /noimplib opengl32.lib user32.lib
+    if($LASTEXITCODE){throw 'SDL3 depth build failed'}
     $units = @{opengl='rsegl';rotation='d3drm';directdraw='ddraw';direct8='d3d8'}
     foreach ($entry in $units.GetEnumerator()) {
         & cl /nologo /W4 /WX /wd4191 /utf-8 /O2 /MT /EHsc /std:c++17 /I. /c "$PSScriptRoot\$($entry.Key).cpp"

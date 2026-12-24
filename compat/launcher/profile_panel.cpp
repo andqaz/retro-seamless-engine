@@ -45,6 +45,10 @@ fs::path chooseFile(HWND owner,const wchar_t* title,COMDLG_FILTERSPEC filter,std
 }
 }
 
+fs::path Dashboard::chooseGog(HWND owner) {
+    return chooseFile(owner,L"GOG · goggame-*.info",{L"GOG",L"goggame-*.info"});
+}
+
 fs::path Dashboard::chooseExe(HWND owner,const wchar_t* title) {
     return chooseFile(owner,label(title),{label(L"Windows games"),L"*.exe"});
 }

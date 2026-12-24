@@ -18,10 +18,12 @@ inline void readVisuals(VisualSettings& g,const winrt::Windows::Data::Json::Json
     g.effects=group.GetNamedBoolean(L"effects",false);
     g.windowFilter=!game.layer() || group.GetNamedBoolean(L"windowFilter",false);
     const auto method=group.GetNamedString(L"renderMethod",L"auto");
-    g.lumen2=game.studioAvailable() && group.GetNamedBoolean(L"lumen2",
+    g.lumen2=group.GetNamedBoolean(L"lumen2",
         group.GetNamedNumber(L"visualPreset",-1.)==static_cast<int>(Quality::Maximum));
     g.preferStudio=!game.studioAvailable() || method!=L"screen";
     if(game.layer() && (method==L"screen" || method==L"engine"))g.windowFilter=method==L"screen";
+    g.cleanTextures=group.GetNamedBoolean(L"cleanTextures",false);
+    g.textureCNN=group.GetNamedBoolean(L"textureCNN",false);
     g.enhance=group.GetNamedBoolean(L"enhance",false);
     auto percent=[&](const wchar_t* key,int fallback) {
         const auto value=group.GetNamedNumber(key,fallback);
@@ -36,6 +38,7 @@ inline void readVisuals(VisualSettings& g,const winrt::Windows::Data::Json::Json
     g.glow=percent(L"glow",0);
     const double mode=group.GetNamedNumber(L"reconstruction",0.);
     g.reconstruction=mode==1 || mode==2 || mode==3 ? int(mode):0;
+    if(!game.studioAvailable() && !g.windowFilter)g.lumen2=false;
     g.geometry=percent(L"geometry",0);
     g.atmosphere=percent(L"atmosphere",0);
     g.split=group.GetNamedBoolean(L"split",false);
@@ -50,7 +53,9 @@ inline void writeVisuals(const VisualSettings& g,const winrt::Windows::Data::Jso
     if(game.meshSupport()) o.SetNamedValue(L"smoothModels",JsonValue::CreateBooleanValue(g.smoothModels));
     if(game.meshSupport()) o.SetNamedValue(L"worldTextures",JsonValue::CreateBooleanValue(g.worldTextures));
     o.SetNamedValue(L"effects",JsonValue::CreateBooleanValue(g.effects));
-    if(game.studioAvailable())o.SetNamedValue(L"lumen2",JsonValue::CreateBooleanValue(g.lumen2));
+    o.SetNamedValue(L"cleanTextures",JsonValue::CreateBooleanValue(g.cleanTextures));
+    o.SetNamedValue(L"textureCNN",JsonValue::CreateBooleanValue(g.textureCNN));
+    o.SetNamedValue(L"lumen2",JsonValue::CreateBooleanValue(g.lumen2));
     const auto method=game.studioAvailable() && g.preferStudio?L"studio-gl":g.windowFilter?L"screen":L"engine";
     o.SetNamedValue(L"renderMethod",JsonValue::CreateStringValue(method));
     o.SetNamedValue(L"windowFilter",JsonValue::CreateBooleanValue(g.windowFilter));

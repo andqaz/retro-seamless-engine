@@ -4,6 +4,7 @@
  * Смена фильтра не меняет открытый профиль и не запускает игру.
  */
 #define NOMINMAX
+#include "gog_art.hpp"
 #include <windows.h>
 #undef GetCurrentTime
 #include <winrt/Windows.Foundation.Collections.h>
@@ -115,6 +116,7 @@ void Dashboard::setupGameList() {
         ToolTipService::SetToolTip(row,box_value(hstring(game.name)));
         std::filesystem::path image;
         if(library.showCovers) {
+            if(game.gogId)image=rse::gog::cache(library.base,game.gogId)/L"icon.png";
             if(game.steamId)image=rse::profiles::iconPath(library.base/L"user-data/compat/artwork",game.steamId);
             std::error_code ec;
             if(image.empty() || !std::filesystem::is_regular_file(image,ec))image=library.artwork(index);

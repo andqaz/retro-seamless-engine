@@ -3,6 +3,7 @@
  * EXE и настройки фильтра. Удаление записи не затрагивает каталог игры.
  */
 #define NOMINMAX
+#include "gog_art.hpp"
 #include "library.hpp"
 #include "steam_library.hpp"
 #include "preparation.hpp"
@@ -112,6 +113,13 @@ fs::path GameLibrary::artwork(unsigned index,bool banner) const {
         auto local=base/L"user-data/compat/artwork"/name;
         std::error_code missing;
         if(fs::is_regular_file(local,missing))return local;
+    }
+    if(game.gogId) {
+        auto dir=rse::gog::cache(base,game.gogId);
+        std::error_code ec;
+        auto path=dir/(banner?L"banner.jpg":L"cover.jpg");
+        if(fs::is_regular_file(path,ec))return path;
+        if(banner && fs::is_regular_file(dir/L"0.jpg",ec))return dir/L"0.jpg";
     }
     if(game.steamId) {
         auto steam=rse::steam::artwork(game.steamId,banner);

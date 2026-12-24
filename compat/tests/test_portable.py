@@ -63,6 +63,11 @@ class PortableTests(unittest.TestCase):
             "resources/RSE.ico",
             "resources/RSE.png",
             "resources/rse_projection.shader",
+            "modules/ports/quake/ironwail.exe",
+            "modules/ports/quake/ironwail.pak",
+            "modules/ports/quake/LICENSE.txt",
+            "modules/ports/quake/SDL2.txt",
+            "modules/ports/quake/source.zip",
         }
         with ZipFile(OUTPUT) as archive:
             for path in archive.namelist():
@@ -142,6 +147,11 @@ class PortableTests(unittest.TestCase):
             "Direct3D 11",
             "DualShock",
             "GitHub",
+            "Steam",
+            "GOG",
+            "Steam / GOG",
+            "goggame-*.info …",
+            "RSE Surface CNN · 4×",
             "RSE",
             "RSE Enhance",
             "RSE Geometry Engine",

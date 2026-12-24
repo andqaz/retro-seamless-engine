@@ -59,6 +59,9 @@ void GameLibrary::loadDocument(const std::string& bytes) {
                 if(app<0 || app>UINT_MAX || std::floor(app)!=app) throw hresult_invalid_argument();
                 auto index=addGame(pathText.c_str(),true,static_cast<unsigned>(app));
                 if(index!=count) throw hresult_invalid_argument(L"Duplicate game entry.");
+                const double gog=entry.GetNamedNumber(L"gogId",0.);
+                if(gog<0 || gog>UINT_MAX || std::floor(gog)!=gog || (app && gog))throw hresult_invalid_argument();
+                games[index].gogId=static_cast<unsigned>(gog);
                 if(!app && entry.HasKey(L"galleryId")) {
                     std::wstring key(entry.GetNamedString(L"galleryId"));
                     if(key.empty() || key.size()>20 || key.find_first_not_of(L"0123456789")!=std::wstring::npos)
@@ -128,17 +131,13 @@ void GameLibrary::loadDocument(const std::string& bytes) {
         auto port=group.GetNamedNumber(L"udpPort",27960.);
         if(port>=1 && port<=65535 && int(port)==port) g.network.port=int(port);
         readVisuals(g,group,g);
-        g.quality=static_cast<rse::Quality>(choice(L"visualPreset",5));
+        g.quality=static_cast<rse::Quality>(choice(L"visualPreset",8));
         if(!group.HasKey(L"visualPreset")) g.quality=rse::Quality::Custom;
-        if(g.modelPreset() && !group.HasKey(L"modelQuality") && g.quality==rse::Quality::Maximum)
+        if(g.modelPreset() && !group.HasKey(L"modelQuality") && (g.quality==rse::Quality::Maximum || g.quality==rse::Quality::CleanMax))
             g.modelQuality=4;
-        if(g.quality==rse::Quality::Maximum && g.windowFilter && !g.reconstruction &&
-           rse::presetFor(g,g.quality).reconstruction==1)g.reconstruction=1;
-        if((g.steamId==280 || g.steamId==220) &&
-            (g.quality==rse::Quality::Maximum || g.quality==rse::Quality::High))g.effects=true;
         g.manual=g;
         if(auto manual=group.GetNamedObject(L"customVisuals",nullptr)) readVisuals(g.manual,manual,g);
-        // Восстанавливаем снимок вместе с его именем даже после изменения заводских значений.
+        rse::refreshPreset(g);
         if(g.quality==rse::Quality::Custom) g.manual=g;
     }
 }
@@ -162,6 +161,7 @@ std::string GameLibrary::document() const {
         if(!g.coverFile.empty())o.SetNamedValue(L"coverFile",JsonValue::CreateStringValue(g.coverFile));
         if(!g.bannerFile.empty())o.SetNamedValue(L"bannerFile",JsonValue::CreateStringValue(g.bannerFile));
         if(g.external()) {
+            if(g.gogId)o.SetNamedValue(L"gogId",JsonValue::CreateNumberValue(g.gogId));
             if(g.steamId) o.SetNamedValue(L"steamId",JsonValue::CreateNumberValue(g.steamId));
             if(!g.steamId) o.SetNamedValue(L"galleryId",JsonValue::CreateStringValue(g.galleryId));
             o.SetNamedValue(L"path",JsonValue::CreateStringValue(g.executable.wstring()));

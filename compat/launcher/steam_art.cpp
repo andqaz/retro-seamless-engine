@@ -14,7 +14,6 @@
 #pragma comment(lib,"winhttp.lib")
 
 namespace rse::art {
-namespace {
 using Handle=std::unique_ptr<void,decltype(&WinHttpCloseHandle)>;
 mesh::Bytes get(const wchar_t* host,const std::wstring& path,size_t limit) {
     using namespace winrt;
@@ -40,7 +39,6 @@ mesh::Bytes get(const wchar_t* host,const std::wstring& path,size_t limit) {
         if(bytes.size()+n>limit)throw hresult_invalid_argument();
         bytes.insert(bytes.end(),block,block+n);
     }
-}
 }
 
 std::vector<Match> search(const std::wstring& title) {

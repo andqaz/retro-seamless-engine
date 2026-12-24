@@ -36,6 +36,8 @@ inline enhance::Settings readProfile() {
         *value=percent*.01f;
     }
     if(!(stream>>s.reconstruction>>s.split) || s.reconstruction<0 || s.reconstruction>3)return {};
+    int only{};
+    enhance::texturesOnly=(stream>>only) && only==1;
     return s;
 }
 

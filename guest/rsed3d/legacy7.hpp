@@ -149,6 +149,9 @@ struct Surface {
     Draw *draw;
     Surface *back, *depth;
     DWORD width, height, caps, pitch, handle;
+#ifdef RSE_WIN32_LAYER
+    bool scaledTexture;
+#endif
     DDPIXELFORMAT format;
     BYTE *data;
     Palette *palette;

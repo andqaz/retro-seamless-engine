@@ -34,11 +34,13 @@ vec3 groundContact(vec3 p,vec3 normal,out vec3 direct,float wallGain,float floor
             affinity=(1.0-smoothstep(.9,2.7,dot(offset,offset)/(radius*radius)))*smoothstep(1.0,6.0,h);
         }
         vec3 modelLight=vec3(0);
-        float floorWeight=1.0-smoothstep(.4,4.0,abs(h));
+        // В ортографической проекции нормаль может быть недоступна.
+        float ground=dot(normal,normal)<.5?1.:smoothstep(.38,.86,abs(normal.z));
+        float floorWeight=(1.0-smoothstep(.4,3.0,abs(h)))*ground;
         float footDistance=min(dot(a,a),dot(b,b));
         float contact=exp2(-footDistance*.054)+.35*exp2(-footDistance*.011);
-        vec3 shade=vec3(.35*contact*floorWeight);
-        float wall=(1.0-floorWeight)*smoothstep(85.0,245.0,r2)*(1.0-smoothstep(.54*height,height,h));
+        vec3 shade=vec3(.31*contact*floorWeight);
+        float wall=(1.-smoothstep(.28,.68,abs(normal.z)))*(1.-affinity)*smoothstep(40.,180.,r2);
         for(int j=0;j<2;j++){
             vec4 ray=supports[11*i+1+2*j];
             vec3 color=supports[11*i+2+2*j].rgb;
@@ -47,14 +49,28 @@ vec3 groundContact(vec3 p,vec3 normal,out vec3 direct,float wallGain,float floor
                 float incident=dot(normal,toLamp);
                 modelLight+=color*ray.w*(.52*incident+.12);
             }
-            // Центр плеч может быть смещён относительно стоп. Особенно
-            // заметно на сидящей фигуре, у которой колени вынесены вперёд.
-            vec4 upper=supports[11*i+9];
-            vec2 reach=ray.yz*max(0.0,.8*height-h)+upper.xy*floorWeight;
-            float t=clamp(dot(center,reach)/(1.0+dot(reach,reach)),0.0,1.0);
-            vec2 q=center-reach*t;
-            float body=exp2(-dot(q,q)/(62.0+96.0*t));
-            shade+=body*ray.w*(.32*floorWeight+.28*wall)*mix(vec3(1),color,.72);
+            // Проецируем сечения позы на высоту текущей точки стены.
+            // На полу уже присутствует маска силуэта, второй след не нужен.
+            float facing=smoothstep(.02,.42,dot(normal,normalize(vec3(-ray.yz,1.))));
+            if(wall*facing*ray.w>0.001){
+                float body=0.;
+                // Непрерывная проекция между сечениями без разрывов на наклонных стенах.
+                vec4 prev=supports[11*i+7];
+                for(int k=1;k<4;k++){
+                    vec4 nextBand=supports[11*i+7+k];
+                    vec2 start=prev.xy+ray.yz*(prev.z-h);
+                    vec2 segment=nextBand.xy+ray.yz*(nextBand.z-h)-start;
+                    float t=clamp(dot(center-start,segment)/max(.001,dot(segment,segment)),0.,1.);
+                    vec4 part=mix(prev,nextBand,t);
+                    prev=nextBand;
+                    float travel=part.z-h;
+                    vec2 gap=center-part.xy-ray.yz*max(0.,travel);
+                    float width=max(2.,part.w)+.095*max(0.,travel);
+                    float coverage=exp2(-1.55*dot(gap,gap)/(width*width));
+                    body=max(body,coverage*smoothstep(-.18*part.w,2.,travel));
+                }
+                shade+=.30*wall*facing*body*ray.w*mix(vec3(1),color,.72);
+            }
         }
         if(affinity>best){
             direct=modelLight*affinity;
@@ -79,7 +95,7 @@ vec3 groundContact(vec3 p,vec3 normal,out vec3 direct,float wallGain,float floor
                 soft=max(soft,exp2(-min(dot(u,u),dot(v,v))/width));
                 start=endPoint;
             }
-            shade+=.49*bounce.w*floorWeight*soft*mix(vec3(1),supports[11*i+6].rgb,.6);
+            shade+=.18*bounce.w*floorWeight*soft*mix(vec3(1),supports[11*i+6].rgb,.6);
         }
         occlusion=max(occlusion,min(shade,vec3(.62))*mix(wallGain,floorGain,floorWeight));
     }
@@ -145,15 +161,12 @@ R"RSE(
     float flux=max(energy.r,max(energy.g,energy.b));
     float spill=smoothstep(.08,.62,flux)*smoothstep(.04,.42,length(tint));
     shade=mix(shade,smoothstep(.19,.78,flux),.48*spill);
-    // Холодный заполняющий свет только в нейтральной полутени.
-    float fill=(1.0-spill)*(1.0-shade)*smoothstep(.04,.32,level);
-    // Холодный отсвет усиливается на нейтральных материалах, а не на коже.
-    float cool=smoothstep(.008,.18,tint.b-tint.r);
+    // Цвет приходит из поля ламп. Нейтральное поле не должно синить серую поверхность.
+    float chromaLight=smoothstep(.008,.18,length(tint));
     float skin=smoothstep(.02,.13,raw.r-raw.g)*smoothstep(.0,.07,raw.g-raw.b);
-    float chromatic=mix(1.10,1.92,cool)*(1.0-.38*skin);
-    vec3 correction=vec3(mix(-.33,.39,shade))+chromatic*tint+
-                    fill*vec3(-.05,.002,.095)*(1.0-.7*skin);
-    vec3 bounce=incidentLight*(1.0-level)*(.065+.17*spill+.11*cool);
+    float chromatic=mix(1.10,1.48,chromaLight)*(1.0-.38*skin);
+    vec3 correction=vec3(mix(-.33,.39,shade))+chromatic*tint;
+    vec3 bounce=incidentLight*(1.0-level)*(.065+.17*spill+.08*chromaLight);
 )RSE"
 #endif
 R"RSE(
@@ -219,7 +232,8 @@ R"RSE(
     float toe=1.0-smoothstep(.025,.19,luma(lit));
     lit=mix(lit,max(lit,rgb*.68),toe);
     vec3 shaded=lit*(1.0-shadow);
-    return shaded+(1.0-shaded)*scatter*(density/6.0)*(1.0-shadow)*smoothstep(.02,.27,level);
+    vec3 airLight=(1.0-shaded)*scatter*(density/6.0)*(1.0-shadow)*smoothstep(.02,.27,level);
+    return finishLight(shaded+airLight,weight);
 
 )RSE"
 #endif

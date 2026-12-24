@@ -5,12 +5,14 @@
  */
 R"RSE(
 uniform sampler2D sourceMap;
+uniform int texturesOnly;
 vec4 weights(float t) {
     float u=t*t, v=u*t;
     return vec4(-t+2.0*u-v,2.0-5.0*u+3.0*v,t+4.0*u-3.0*v,-u+v)*0.5;
 }
 float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}
 )RSE"
+#include "fabric_cleanup.inc"
 #include "character_detail.inc"
 #include "material_network.inc"
 #include "material_context.inc"
@@ -72,7 +74,7 @@ void main(){
     clean*=1.0-smoothstep(.045,.22,stripe);
     vec3 residual=rgb-ring/mass;
     vec3 chroma=residual-lum(residual);
-    rgb-=clean*(.62*chroma+.075*lum(residual));
+    if(texturesOnly==0) rgb-=clean*(.62*chroma+.075*lum(residual));
     float gain=(1.0-smoothstep(.20,.52,edge))*(.14+.59*coherent)*(1.0-.58*clean);
     // Возвращаем локальный контраст вдоль складок и параллельных
     // линий до генерации mip-уровней. Не создаём выбросов за пределы
@@ -83,7 +85,7 @@ void main(){
 #ifdef RSE_WORLD_NET
     if(characterMode==2)bump*=.23;
 #endif
-    rgb+=bump*clamp(rgb/max(.10,lum(rgb)),.48,1.4);
+    if(texturesOnly==0) rgb+=bump*clamp(rgb/max(.10,lum(rgb)),.48,1.4);
     rgb=clamp(rgb,lo-.009,hi+.009);
 #ifdef RSE_WORLD_NET
     if(center.a>.995 && edge>.008 && edge<.65){
@@ -109,8 +111,12 @@ void main(){
     }
 #endif
 #ifdef RSE_WORLD_NET
-    if(characterMode==0 && center.a>.995 && edge>.003 && edge<.18)
+    if(texturesOnly==0) if(characterMode==0 && center.a>.995 && edge>.003 && edge<.18)
         rgb=contextSurface(gl_FragCoord.xy*.5/sz,sz,estimate,rgb,edge,ridge,clean,detail);
+#endif
+#ifdef RSE_WORLD_NET
+    if(cleanFabric!=0 && center.a>.999 && characterMode!=2)
+        rgb=filterFabric(gl_FragCoord.xy*.5/sz,1./sz,rgb,characterMode!=0);
 #endif
     gl_FragColor=vec4(center.a==0.0?center.rgb:clamp(rgb,0.0,1.0),center.a);
 }

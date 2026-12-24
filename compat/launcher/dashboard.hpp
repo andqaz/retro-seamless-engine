@@ -53,6 +53,8 @@ class Dashboard {
     /// Связывает поиск Steam с текущей карточкой и временем жизни таймера окна.
     void setupArtworkSearch();
     /// Возвращает выбранный EXE или пустой путь при отмене диалога.
+    /// Выбирает локальный манифест GOG. При отмене возвращает пустой путь.
+    static std::filesystem::path chooseGog(HWND owner);
     static std::filesystem::path chooseExe(HWND owner,const wchar_t* title=L"Add a game");
     void setupControls();
     void showControls();
@@ -103,7 +105,7 @@ class Dashboard {
     /// Сохраняет состояние просмотра без чтения остальных полей формы.
     void commitProfile();
     bool geometryPending{},geometryShowcase{};
-    void launch(bool showcase=false,bool prepared=false);
+    void launch(bool showcase=false,bool prepared=false,bool skipModels=false);
 public:
     /// Открывает тестовую сцену установленной игры Steam через её сохранённый профиль.
     void previewSteam(unsigned appId);

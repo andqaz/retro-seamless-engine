@@ -137,7 +137,7 @@ void shadow() {
     // Общую маску начинаем только после полного непрозрачного прохода.
     // r_shadows включён ради сбора поз. В сравнении исходный кадр
     // соответствует r_shadows 0 даже при отсутствии опоры.
-    if(!profileSettings().split)originalShadow();
+    if(!profileSettings().split && (!rse::enhance::texturesOnly || profileSettings().light>0))originalShadow();
 }
 }
 #define ENTRY extern "C" __declspec(dllexport)
@@ -220,7 +220,7 @@ DELEGATE(int,HUD_AddEntity,(int a,O b,const char* c),(a,b,c))
 ENTRY void HUD_CreateEntities(){
     static auto next=callback<Draw>("HUD_CreateEntities");
     if(next)next();
-    if(tri && tri->version==1 && tri->lightAtPoint)
+    if(rse::studio::profileSettings().light>0 && tri && tri->version==1 && tri->lightAtPoint)
         rse::studio::casters.room.update(tri->lightAtPoint);
 }
 DELEGATE(void,HUD_DrawNormalTriangles,(),())
@@ -237,7 +237,7 @@ ENTRY void HUD_DrawTransparentTriangles() {
 #ifdef RSE_FIXTURES
     if(world) rse::studio::drawFixtures(world->name);
 #endif
-    rse::studio::floorShadows(world?world->name:nullptr);
+    if(!rse::enhance::texturesOnly || rse::studio::profileSettings().light>0)rse::studio::floorShadows(world?world->name:nullptr);
     if(!silhouettes.empty()){
         bool submitted=rse::shadow::submit([](void*){
             rse::studio::projectionState();
@@ -287,7 +287,7 @@ ENTRY void HUD_DrawTransparentTriangles() {
     if(ready && (!previous || previous/128!=ready/128))rse::mode("World2x",ready,rse::material::networkSize(),S_OK);
     static auto next=callback<Draw>("HUD_DrawTransparentTriangles");
     if(next)next();
-    rse::studio::illuminate();
+    if(!rse::enhance::texturesOnly || rse::studio::profileSettings().light>0)rse::studio::illuminate();
     rse::studio::supports.clear();
     rse::studio::bodies.clear();
 }

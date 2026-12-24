@@ -80,6 +80,12 @@ Bytes image(const fs::path& path) {
     return bytes;
 }
 
+void cacheImage(const fs::path& file,Bytes& bytes) {
+    validate(bytes);
+    fs::create_directories(file.parent_path());
+    publish(file,bytes);
+}
+
 fs::path iconPath(const fs::path& root,unsigned id) {
     return root/(L"steam-"+std::to_wstring(id)+L"-icon.jpg");
 }

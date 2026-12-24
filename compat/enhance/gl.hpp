@@ -86,7 +86,7 @@ struct Pass {
             coreLod?"#define RSE_LIGHT_MAP\n#define RSE_PYRAMID\nuniform vec4 options;\n#define pyramidAt(p,l) textureLod(frame,p,l)\n":
             generate?"#extension GL_ARB_shader_texture_lod : enable\n#define RSE_PYRAMID\nuniform vec4 options;\n#define pyramidAt(p,l) texture2DLod(frame,p,l)\n":"",
             "#define RSE_DEPTH\n#define RSE_RECONSTRUCTION\nuniform int reconstruction;uniform sampler2D priorDepth,priorFrame;\n#define historyAt(p) texture2D(priorFrame,p)\nuniform sampler2D frame;uniform vec4 scale,amount,finishing;\n#define sampleAt(p) texture2D(frame,p)\n",
-            kernel,"void main(){if(contactStage==1) gl_FragColor=contactField(gl_TexCoord[0].xy,scale.xy); else gl_FragColor=enhance(gl_TexCoord[0].xy,scale.xy,amount.xyz,vec3(amount.w,scale.zw),finishing);}"};
+            kernel,depthLightingEnabled()?"void main(){gl_FragColor=depthLighting(gl_TexCoord[0].xy);}":"void main(){if(contactStage==1) gl_FragColor=contactField(gl_TexCoord[0].xy,scale.xy); else gl_FragColor=enhance(gl_TexCoord[0].xy,scale.xy,amount.xyz,vec3(amount.w,scale.zw),finishing);}"};
         auto vs=create(0x8B31), ps=create(0x8B30);
         source(vs,1,&vertex,nullptr);
         source(ps,5,fragment,nullptr);
@@ -289,7 +289,8 @@ struct Pass {
             integer(location(program,"lightMap"),5);
             integer(location(program,"hasLightMap"),mapped?1:0);
             integer(location(program,"anchoredLight"),mapped || engineShadows);
-            if(generate)uniform(location(program,"options"),0.f,environment?lod:0.f,0.f,0.f);
+            static const bool debugZ=GetEnvironmentVariableA("RSE_DEPTH_VIEW",nullptr,0)>0;
+            if(generate)uniform(location(program,"options"),0.f,environment?lod:0.f,0.f,debugZ?1.f:0.f);
             integer(location(program,"priorFrame"),2);
             integer(location(program,"priorDepth"),3);
             integer(location(program,"reconstruction"),temporalReady?2:profile.reconstruction==2?4:profile.reconstruction==3?3:profile.reconstruction==1?1:0);

@@ -38,6 +38,7 @@ inline void writeStudioProfile(const Job& job,const Game& g) {
     std::string line="RSE1";
     for(int value:{g.detail,g.color,g.edges,g.recovery,g.light,g.surface,g.glow,g.atmosphere,g.geometry,g.reconstruction,int(g.split)})
         line+=" "+std::to_string(value);
+    if(g.cleanTextures)line+=" 1";
     DWORD written{};
     bool ok=WriteFile(file,line.data(),DWORD(line.size()),&written,nullptr) && written==line.size();
     CloseHandle(file);

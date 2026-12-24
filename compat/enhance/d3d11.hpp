@@ -56,7 +56,7 @@ class Output {
 public:
     /// Создаёт SDR-вывод размера w × h. Значения фильтра нормированы к 0..1.
     Output(ID3D11Device* device,HWND window,UINT w,UINT h,float detail,float color,
-           float edges,float recovery,float light,bool split,float surface=0,float glow=0,float atmosphere=0,float geometry=0,int reconstruction=0) {
+           float edges,float recovery,float light,bool split,float surface=0,float glow=0,float atmosphere=0,float geometry=0,int reconstruction=0,bool screenLight=false) {
         using winrt::check_hresult;
         device->GetImmediateContext(context.put());
         Ptr<IDXGIAdapter> adapter;
@@ -126,7 +126,7 @@ public:
                 OutputDebugStringW(L"RSE Neural unavailable, using spatial filter\n");
             }
         }
-        float data[]={1.f/w,1.f/h,light,split?1.f:0.f,detail,color,edges,recovery,surface,glow,atmosphere,geometry,float(reconstruction),pyramid?lod:0.f,ready?1.f:0.f,0};
+        float data[]={1.f/w,1.f/h,light,split?1.f:0.f,detail,color,edges,recovery,surface,glow,atmosphere,geometry,float(reconstruction),pyramid?lod:0.f,ready?1.f:0.f,screenLight?1.f:0.f};
         D3D11_BUFFER_DESC buffer{sizeof(data),D3D11_USAGE_IMMUTABLE,D3D11_BIND_CONSTANT_BUFFER};
         D3D11_SUBRESOURCE_DATA init{data};
         check_hresult(device->CreateBuffer(&buffer,&init,params.put()));
@@ -198,8 +198,8 @@ float4 main(float4 pos:SV_Position):SV_Target {
         context->PSSetShader(ps.get(),nullptr,0);
         context->Draw(3,0);
         if(history || ready)budget.finish(context.get());
-        ID3D11ShaderResourceView* empty[9]{};
-        context->PSSetShaderResources(0,9,empty);
+        ID3D11ShaderResourceView* empty[11]{};
+        context->PSSetShaderResources(0,11,empty);
     }
     /// Возвращает фактическое состояние сети после последнего кадра.
     bool usedNeural() const {return active;}

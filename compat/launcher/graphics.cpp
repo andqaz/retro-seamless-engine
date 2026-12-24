@@ -38,7 +38,7 @@ void Dashboard::setupGraphics() {
     root.FindName(L"QualityPreset").as<ComboBox>().SelectionChanged([this](auto&&,auto&&){
         if(loading) return;
         int index=root.FindName(L"QualityPreset").as<ComboBox>().SelectedIndex();
-        if(index<0 || index>static_cast<int>(rse::Quality::Custom)) return;
+        if(index<0 || index>static_cast<int>(rse::Quality::CleanMax)) return;
         auto& game=library.games[selected];
         if(index==static_cast<int>(game.quality)) return;
         loading=true;
@@ -75,7 +75,7 @@ void Dashboard::setupGraphics() {
         }
         save();
     });
-    for(auto name:{L"Smooth",L"SmoothModels",L"HdTextures",L"WorldTextures",L"Effects",L"SourceShading",L"Enhance",L"ComparePass",L"WindowFilter"})
+    for(auto name:{L"Smooth",L"SmoothModels",L"HdTextures",L"WorldTextures",L"Effects",L"SourceShading",L"Enhance",L"ComparePass",L"WindowFilter",L"TextureCNN",L"CleanTextures"})
         root.FindName(name).as<ToggleSwitch>().Toggled([this](auto&&,auto&&){save();});
     auto preset=[this](const wchar_t* name,int index){
         root.FindName(name).as<Button>().Click([this,index](auto&&,auto&&){
@@ -99,7 +99,6 @@ void Dashboard::setupGraphics() {
             root.FindName(L"RecoveryLevel").as<Slider>().Value(recovery);
             root.FindName(L"LightLevel").as<Slider>().Value(lighting);
             root.FindName(L"SurfaceLevel").as<Slider>().Value(surface);
-            root.FindName(L"GeometryLevel").as<Slider>().Value(0);
             root.FindName(L"AtmosphereLevel").as<Slider>().Value(atmosphere);
             root.FindName(L"GlowLevel").as<Slider>().Value(glow);
             loading=false;
@@ -189,6 +188,8 @@ void Dashboard::showGraphics() {
     root.FindName(L"Reconstruction").as<ComboBox>().SelectedIndex(game.reconstruction);
     root.FindName(L"ComparePass").as<ToggleSwitch>().IsOn(game.split);
     auto external=root.FindName(L"WindowFilter").as<ToggleSwitch>();
+    root.FindName(L"CleanTextures").as<ToggleSwitch>().IsOn(game.cleanTextures);
+    root.FindName(L"TextureCNN").as<ToggleSwitch>().IsOn(game.textureCNN);
     external.IsOn(game.windowFilter);
     external.IsEnabled(game.layer());
     describeGraphics();
@@ -214,6 +215,8 @@ void Dashboard::readGraphics() {
     game.effects=root.FindName(rse::geometry::sourceContent(game).empty()?L"Effects":L"SourceShading").as<ToggleSwitch>().IsOn();
     game.preferStudio=!game.studioAvailable() || root.FindName(L"SourceShading").as<ToggleSwitch>().IsOn();
     game.windowFilter=!game.layer() || root.FindName(L"WindowFilter").as<ToggleSwitch>().IsOn();
+    game.cleanTextures=root.FindName(L"CleanTextures").as<ToggleSwitch>().IsOn();
+    game.textureCNN=root.FindName(L"TextureCNN").as<ToggleSwitch>().IsOn();
     game.enhance=root.FindName(L"Enhance").as<ToggleSwitch>().IsOn();
     game.detail=int(root.FindName(L"DetailLevel").as<Slider>().Value());
     game.color=int(root.FindName(L"ColorLevel").as<Slider>().Value());
@@ -225,7 +228,24 @@ void Dashboard::readGraphics() {
     game.atmosphere=int(root.FindName(L"AtmosphereLevel").as<Slider>().Value());
     game.glow=int(root.FindName(L"GlowLevel").as<Slider>().Value());
     update(L"Reconstruction",game.reconstruction);
-    game.lumen2=game.studioAvailable() && root.FindName(L"LightingModel").as<ComboBox>().SelectedIndex()==1;
+    game.lumen2=(game.studioAvailable() || game.windowFilter) && root.FindName(L"LightingModel").as<ComboBox>().SelectedIndex()==1;
+    if(game.lumen2 && game.windowFilter && !(game.studioAvailable() && game.preferStudio) &&
+       !previous.lumen2) {
+        loading=true;
+        if(game.reconstruction!=1 && game.reconstruction!=2) {
+            game.reconstruction=1;
+            root.FindName(L"Reconstruction").as<ComboBox>().SelectedIndex(1);
+        }
+        if(!game.geometry) {
+            game.geometry=58;
+            root.FindName(L"GeometryLevel").as<Slider>().Value(58);
+        }
+        if(!game.light) {
+            game.light=36;
+            root.FindName(L"LightLevel").as<Slider>().Value(36);
+        }
+        loading=false;
+    }
     game.split=root.FindName(L"ComparePass").as<ToggleSwitch>().IsOn();
     if(previous!=static_cast<const rse::VisualSettings&>(game)) rse::trackQuality(game);
     describeGraphics();
@@ -234,14 +254,20 @@ void Dashboard::readGraphics() {
 void Dashboard::describeGraphics() {
     const auto& game=library.games[selected];
     auto pack=root.FindName(L"OfficialModels").as<ToggleSwitch>();
-    root.FindName(L"LightingModel").as<ComboBox>().IsEnabled(game.enhance && game.preferStudio);
+    const bool only=game.quality==rse::Quality::Textures;
+    const bool iron=game.id==L"quake" || rse::classic::matches(game);
+    const bool screenLight=!only && game.windowFilter && (iron || game.screenMode!=rse::ScreenMode::Fullscreen);
+    auto lighting=root.FindName(L"LightingModel").as<ComboBox>();
+    lighting.Visibility(game.studioAvailable() || screenLight?Microsoft::UI::Xaml::Visibility::Visible:Microsoft::UI::Xaml::Visibility::Collapsed);
+    lighting.IsEnabled(game.enhance && (screenLight || (game.studioAvailable() && game.preferStudio)));
     const bool installed=game.studioAvailable() && pack.IsEnabled();
-    const bool active=installed && game.officialModels && game.enhance && game.preferStudio;
+    const bool active=!only && installed && game.officialModels && game.enhance && game.preferStudio;
     auto note=!game.studioAvailable()?L"No supported official pack for this game. RSE effects work independently.":
         !installed?L"Valve HD is missing or incomplete. RSE will use the base models.":
         active?L"Valve HD models from your installation will be used.":
         L"Valve HD is installed. Requires GPU post-processing and world lighting.";
     root.FindName(L"PackInfo").as<TextBlock>().Text(rse::i18n::label(note));
+    root.FindName(L"QualityPreset").as<ComboBox>().Items().GetAt(5).as<ComboBoxItem>().IsEnabled(rse::supportsTextureOnly(game));
     const auto level=static_cast<int>(game.quality);
     root.FindName(L"QualityPreset").as<ComboBox>().SelectedIndex(level);
     const wchar_t* help[]={
@@ -249,7 +275,10 @@ void Dashboard::describeGraphics() {
         rse::i18n::label(L"Light sharpening and filtering with a low GPU cost."),
         rse::i18n::label(L"Extra detail with restrained lighting where supported."),
         rse::i18n::label(L"Strongest recommended effects for this game. Check frame times."),
-        rse::i18n::label(L"Choose individual effects in the sections below.")};
+        rse::i18n::label(L"Choose individual effects in the sections below."),
+        rse::i18n::label(L"Textures only"),
+        rse::i18n::label(L"Lighting and texture upscaling without sharpening."),
+        rse::i18n::label(L"Lighting and texture upscaling without sharpening.")};
     std::wstring summary=help[level];
     const wchar_t* hints[]={rse::i18n::label(L"Use original game models."),rse::i18n::label(L"Smooth vertices without adding triangles."),
         rse::i18n::label(L"Add up to 12.5% more triangles on compatible surfaces."),rse::i18n::label(L"Add curvature on compatible surfaces."),rse::i18n::label(L"Up to 4× triangles in MDL and OGF. KFS and W3D retain the original triangle count.")};
@@ -264,7 +293,8 @@ void Dashboard::describeGraphics() {
             rse::i18n::label(L"Source · Choose a model quality to prepare a separate mod.");
     if(game.studioAvailable() && game.preferStudio)
         message=game.enhance?L"Studio OpenGL · "+std::wstring(rse::i18n::label(L"World lighting and shadows")):rse::i18n::label(L"Off");
-    if(game.meshSupport())message=rse::i18n::label(L"Model packs are available under Display and graphics.");
+    if(only)message=rse::i18n::label(L"Textures only");
+    else if(game.meshSupport())message=rse::i18n::label(L"Model packs are available under Display and graphics.");
     if(!rse::geometry::sourceContent(game).empty())
         root.FindName(L"SourceShading").as<ToggleSwitch>().Visibility(game.modelQuality?winrt::Microsoft::UI::Xaml::Visibility::Visible:winrt::Microsoft::UI::Xaml::Visibility::Collapsed);
     auto screen=game.enhance && game.neuralPass()?game.geometry:0;
@@ -298,7 +328,13 @@ void Dashboard::describeGraphics() {
     root.FindName(L"LightValue").as<TextBlock>().Text(std::to_wstring(game.light)+L"%");
     root.FindName(L"ComparePass").as<ToggleSwitch>().IsEnabled(game.enhance);
     using Microsoft::UI::Xaml::Visibility;
-    root.FindName(L"TestScene").as<Button>().Visibility((game.shooter() || game.steamId==70 || game.steamId==10)?Visibility::Visible:Visibility::Collapsed);
+    auto cnn=root.FindName(L"TextureCNN").as<ToggleSwitch>();
+    auto cleanup=root.FindName(L"CleanTextures").as<ToggleSwitch>();
+    cleanup.Visibility(rse::supportsTextureOnly(game)?Visibility::Visible:Visibility::Collapsed);
+    cleanup.IsEnabled(game.enhance && !game.split);
+    cnn.Visibility(rse::textureAdapter(game)?Visibility::Visible:Visibility::Collapsed);
+    cnn.IsEnabled(game.enhance && !game.split && !game.network.join);
+    root.FindName(L"TestScene").as<Button>().Visibility((game.shooter() || rse::classic::matches(game) || game.steamId==70 || game.steamId==10)?Visibility::Visible:Visibility::Collapsed);
     root.FindName(L"WindowRelief").as<Button>().Visibility(!game.neuralPass()?Visibility::Visible:Visibility::Collapsed);
     root.FindName(L"NeuralPanel").as<StackPanel>().Visibility(game.neuralPass()?Visibility::Visible:Visibility::Collapsed);
     root.FindName(L"EdgeRow").as<Grid>().Visibility(game.neuralPass()?Visibility::Visible:Visibility::Collapsed);
@@ -322,13 +358,20 @@ void Dashboard::describeGraphics() {
     auto setHeader=[this](const wchar_t* name,const std::wstring& value) {
         root.FindName(name).as<TextBlock>().Text(value);
     };
-    setHeader(L"GameOrigin",game.steamId?L"Steam":label(L"Local game"));
+    setHeader(L"GameOrigin",game.steamId?L"Steam":game.gogId?L"GOG":label(L"Local game"));
     setHeader(L"HeroSize",rse::controlsDisplay(game)?dimensions(game.viewport()):label(L"Game default"));
     const bool limited=game.layer() || game.shooter() || game.steamId==70 || game.steamId==10;
     setHeader(L"HeroRate",limited?std::to_wstring(game.fps)+L" FPS":label(L"Game default"));
     std::wstring renderer=game.external()?label(L"Game default"):game.api;
     if(game.enhance && game.studioAvailable() && game.preferStudio) renderer=L"Studio OpenGL";
-    else if(game.enhance && game.windowFilter) renderer=L"RSE · Direct3D 11";
+    else if(only && game.gogId && !rse::textureAdapter(game))renderer=L"Vulkan KEX";
+    else if(screenLight && game.enhance && game.lumen2 && game.light && game.geometry &&
+            !game.split && !game.network.join && (game.gogId==1739637082u || game.gogId==1947927225u) &&
+            std::filesystem::is_regular_file(library.paths.modules.parent_path()/L"x64/kex/RseKex.dll") &&
+            std::filesystem::is_directory(library.base/L"user-data/compat/kex-cache"))
+        renderer=L"Vulkan KEX + D3D11";
+    else if(screenLight && game.enhance) renderer=L"RSE · Direct3D 11";
+    if(game.enhance && (game.id==L"quake" || rse::classic::matches(game)))renderer=L"Ironwail · OpenGL";
     setHeader(L"HeroRenderer",renderer);
     std::wstring mode;
     auto add=[&](const std::wstring& item){
@@ -347,9 +390,19 @@ void Dashboard::describeGraphics() {
     }
     if(game.enhance) {
         if(active)add(L"Valve HD");
-        if(game.studioAvailable() && game.preferStudio) {
+        if(game.cleanTextures && rse::supportsTextureOnly(game) && !game.split)add(label(L"Reduce texture noise"));
+        if(screenLight && game.lumen2 && game.geometry && game.light && !game.split &&
+           !game.network.join && game.layer()) add(L"RSE Depth");
+        if(game.textureCNN && rse::textureAdapter(game) && !game.split && !game.network.join)
+            add(L"Surface CNN 4×");
+        if(!only && game.windowFilter && !screenLight)
+            add(label(L"Exclusive fullscreen skips screen effects. Use a borderless window to keep them."));
+        if(only)add(label(L"Textures only"));
+        else if(game.studioAvailable() && game.preferStudio) {
             add(game.lumen2?L"RSE Lumen 2":L"RSE Lumen");
         }
+        else if(screenLight && game.lumen2 && game.light && (game.reconstruction==1 || game.reconstruction==2))
+            add(iron && game.geometry && !game.split && !game.network.join?L"RSE Lumen 2 · BSP + OpenGL":L"RSE Lumen 2 · D3D11");
         if(supported && game.reconstruction) add(label(game.reconstruction==1?L"Spatial · single frame":
             game.reconstruction==2?L"Temporal · two frames":L"Pixel grid · 2× blocks"));
         if(game.neuralPass()) {

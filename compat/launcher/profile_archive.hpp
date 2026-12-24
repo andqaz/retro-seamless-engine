@@ -16,6 +16,8 @@ struct Archive {
     /// Атомарно публикует готовый пакет или оставляет прежний файл без изменений.
     void save(const std::filesystem::path& file) const;
 };
+/// Проверяет изображение через WIC и атомарно сохраняет в кеш магазина.
+void cacheImage(const std::filesystem::path& file,mesh::Bytes& bytes);
 /// Читает ограниченный по размеру PNG или JPEG и проверяет декодирование WIC.
 mesh::Bytes image(const std::filesystem::path& path);
 /// Сохраняет проверенный значок Steam в локальном кэше по AppID. При ошибке бросает исключение.

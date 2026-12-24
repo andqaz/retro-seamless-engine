@@ -60,6 +60,8 @@ bool include(const fs::path& relative,std::wstring_view id,bool directory) {
         return ext==L".pk3" || ext==L".dm_68";
     if(relative.has_parent_path()) return true;
     if(name==lower(rse::preparedExecutable(id))) return true;
+    // Старые сборки GLQuake содержат несовместимый драйвер 3Dfx.
+    if(id==L"quake" && name==L"opengl32.dll") return false;
     if(id==L"quake3") return false;
     if(id==L"emperor" && name==L"game.exe") return true;
     if((id==L"generals" || id==L"zero") && name==L"generals.exe") return true;
@@ -118,7 +120,7 @@ void initialize(const rse::Installation& input,const fs::path& stage,const fs::p
             fs::copy_file(system/L"Default.ini",system/L"UnrealTournament.ini");
     }
     rse::deployModules(input.id,modules,stage);
-    const auto selected=input.exe.lexically_relative(input.source);
+    const auto selected=input.id==L"quake"?rse::preparedExecutable(input.id):input.exe.lexically_relative(input.source);
     auto checked=rse::detectInstallation(stage/selected);
     if(!checked.ready() || checked.id!=input.id)
         throw hresult_error(E_FAIL,L"Prepared copy did not pass the game file check.");

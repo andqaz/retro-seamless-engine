@@ -38,6 +38,10 @@ try {
     if(!$Portable){ $libs+="$foundation\lib\native\x64\Microsoft.WindowsAppRuntime.Bootstrap.lib" }
     & cl @defines /nologo /W4 /EHsc /bigobj /utf-8 /std:c++20 /O1 /MP4 /MD /permissive- /DUNICODE /D_UNICODE /Iinclude /I"$sdl/include" /I"$foundation\include" /I"$ui\include" @files "/Fe:$OutputName.exe" /link /MAP /SUBSYSTEM:WINDOWS "$sdl/lib/x64/SDL3.lib" windowsapp.lib user32.lib shell32.lib advapi32.lib @libs
     if($LASTEXITCODE){throw 'WinUI build failed'}
+    $depthDir=Join-Path $root 'build/x64'
+    New-Item -ItemType Directory -Force $depthDir | Out-Null
+    & cl /nologo /W4 /WX /wd4191 /utf-8 /O2 /MT /EHsc /std:c++17 /LD "$PSScriptRoot/../sdl_depth.cpp" "/Fe:$depthDir/rseDepth64.dll" /link /noimplib opengl32.lib user32.lib
+    if($LASTEXITCODE){throw 'SDL2 depth build failed'}
     & "$PSScriptRoot\..\skin\build.ps1"
     if($Portable){ return }
     python "$root/compat/tools/strings_pri.py"

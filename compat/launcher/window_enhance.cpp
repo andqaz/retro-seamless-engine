@@ -37,7 +37,12 @@ bool fitMonitor(HWND window,bool adjust) {
     RECT client{};
     const LONG_PTR style=GetWindowLongPtrW(window,GWL_STYLE);
     if(!GetClientRect(window,&client) || client.right<640 || client.bottom<480) return false;
-    if(!adjust && (!(style&WS_THICKFRAME) || !(style&WS_CAPTION))) return false;
+    if(!adjust && !(style&WS_CAPTION))return false;
+    // SDL создаёт и окна фиксированного размера. Не разворачиваем диалоги вместо игры.
+    if(!adjust && !(style&WS_THICKFRAME)){
+        wchar_t name[64]{};
+        if(!GetClassNameW(window,name,64) || wcsncmp(name,L"SDL",3)!=0)return false;
+    }
     MONITORINFO info{};
     info.cbSize=sizeof(info);
     if(!GetMonitorInfoW(MonitorFromWindow(window,MONITOR_DEFAULTTONEAREST),&info)) return false;
@@ -81,10 +86,12 @@ struct Region {
 struct Overlay {
     HWND handle{};
     ~Overlay() { if(handle) DestroyWindow(handle); }
-    void create(const RECT& area) {
+    // Привязка к игровому окну сохраняет порядок при повторной активации
+    // Direct3D. При переключении задач слой уходит на фон вместе с игрой.
+    void create(const RECT& area,HWND owner) {
         handle=CreateWindowExW(WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW,
             L"STATIC",L"RSE Enhance",WS_POPUP,area.left,area.top,area.right-area.left,
-            area.bottom-area.top,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+            area.bottom-area.top,owner,nullptr,GetModuleHandleW(nullptr),nullptr);
         check_bool(handle!=nullptr);
         check_bool(SetLayeredWindowAttributes(handle,0,255,LWA_ALPHA));
     }
@@ -110,7 +117,7 @@ void capture(std::stop_token token,unsigned pid,HWND window,rse::FrameOptions op
     };
     visibleArea(region);
     Overlay overlay;
-    overlay.create(region.client);
+    overlay.create(region.client,window);
     com_ptr<ID3D11Device> device;
     check_hresult(D3D11CreateDevice(nullptr,D3D_DRIVER_TYPE_HARDWARE,nullptr,
         D3D11_CREATE_DEVICE_BGRA_SUPPORT,nullptr,0,D3D11_SDK_VERSION,device.put(),nullptr,nullptr));
@@ -119,7 +126,7 @@ void capture(std::stop_token token,unsigned pid,HWND window,rse::FrameOptions op
     auto graphics=raw.as<Direct3D11::IDirect3DDevice>();
     rse::enhance::Output output(device.get(),overlay.handle,region.box.right-region.box.left,
         region.box.bottom-region.box.top,options.detail*.01f,options.color*.01f,
-        options.edges*.01f,options.recovery*.01f,options.light*.01f,options.split,options.surface*.01f,options.glow*.01f,options.atmosphere*.01f,options.geometry*.01f,options.reconstruction);
+        options.edges*.01f,options.recovery*.01f,options.light*.01f,options.split,options.surface*.01f,options.glow*.01f,options.atmosphere*.01f,options.geometry*.01f,options.reconstruction,options.lumen2);
     state.reconstruction=options.reconstruction==2 && !output.hasHistory()?1:options.reconstruction;
     auto pool=Direct3D11CaptureFramePool::CreateFreeThreaded(graphics,
         DirectXPixelFormat::B8G8R8A8UIntNormalized,2,size);
@@ -143,6 +150,7 @@ void capture(std::stop_token token,unsigned pid,HWND window,rse::FrameOptions op
                 " | Surface "+std::to_string(options.surface)+" | Glow "+std::to_string(options.glow)+
                 " | Atmosphere "+std::to_string(options.atmosphere)+" | Geometry "+std::to_string(options.geometry)+" | Reconstruction "+std::to_string(state.reconstruction.load())+(output.usedNeural()?" | Neural":"")+
                 (output.usedNeural() && (options.recovery>0 || options.surface>0)?" | RGB generator":"");
+            if(options.lumen2 && output.usedNeural())caption+=" | Lumen 2 Screen";
             pair.save(context,before,after,options.directory,caption);
         } catch(...) { state.saveError=true; }
     };
@@ -205,7 +213,7 @@ void capture(std::stop_token token,unsigned pid,HWND window,rse::FrameOptions op
         bool take=requested.exchange(false) && !options.split && !options.directory.empty();
         if(!(take?output.draw(texture.get(),region.box,snapshot):output.draw(texture.get(),region.box))) continue;
         if(!visible) {
-            check_bool(SetWindowPos(overlay.handle,HWND_TOPMOST,0,0,0,0,
+            check_bool(SetWindowPos(overlay.handle,HWND_TOP,0,0,0,0,
                 SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_SHOWWINDOW));
             sample=GetTickCount64();
             visible=true;
@@ -246,7 +254,8 @@ void rse::WindowEnhancer::start(unsigned pid,FrameOptions options) {
         try {
             winrt::init_apartment(winrt::apartment_type::multi_threaded);
             SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-            HWND fitted{};
+            HWND fitted{},failedWindow{};
+            unsigned retries=0;
             while(!token.stop_requested()) {
                 if(auto target=activeGame(pid)) {
                     if(options.borderless && fitted!=target) {
@@ -266,11 +275,26 @@ void rse::WindowEnhancer::start(unsigned pid,FrameOptions options) {
                         fitted=target;
                         continue;
                     }
-                    try { capture(token,pid,target,options,frames,visible,rate,requested,*this); }
-                    catch(const winrt::hresult_error& error) {
-                        if(activeGame(pid)==target) { failure=error.code().value; break; }
+                    if(target!=failedWindow){
+                        retries=0;
+                        failedWindow=target;
                     }
-                }
+                    try {
+                        if(retries>=3){Sleep(200);continue;}
+                        failure=0;
+                        capture(token,pid,target,options,frames,visible,rate,requested,*this);
+                        retries=0;
+                    }
+                    catch(const winrt::hresult_error& error) {
+                        visible=false;
+                        if(activeGame(pid)==target){
+                            // На смене заставки движок может пересоздать поверхность захвата.
+                            failure=error.code().value;
+                            ++retries;
+                            Sleep(180);
+                        }
+                    }
+                }else failedWindow=nullptr;
                 Sleep(60);
             }
             winrt::uninit_apartment();

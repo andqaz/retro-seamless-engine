@@ -31,7 +31,7 @@ bool controlsMode(const Game& game) {
     return game.shooter() || valve(game) || game.steamId==24790 || game.id==L"generals" || game.id==L"zero";
 }
 bool supportsBorderless(const Game& game) {
-    return valve(game) || game.id==L"generals" || game.id==L"zero" || (game.id==L"doom" && game.enhance && game.windowFilter);
+    return valve(game) || game.id==L"generals" || game.id==L"zero" || ((game.id==L"doom" || game.id==L"quake" || game.id==L"quake2" || game.id==L"quake3") && game.enhance && game.windowFilter);
 }
 Extent desktopSize() {
     DEVMODEW dm{};

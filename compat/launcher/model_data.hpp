@@ -76,4 +76,6 @@ Bytes convertMD2(View data,std::span<const Vec> table);
 Bytes inflate(View data,size_t size);
 /// Создаёт отдельный пакет без изменения исходных файлов. Существующий сохраняется.
 unsigned buildPack(const std::filesystem::path& folder,bool md3,const std::atomic<bool>& cancel);
+/// Записывает отдельный пакет света для проверенных BSP из PAK или PK3.
+void buildLighting(const std::filesystem::path& folder,int version,const std::filesystem::path& target);
 }

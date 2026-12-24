@@ -1,5 +1,5 @@
 /**
- * Читает только записи моделей из PAK и PK3, без извлечения путей на диск.
+ * Читает записи моделей и карт из PAK и PK3, без извлечения путей на диск.
  * Собирает пакет ZIP без сжатия в каталоге подготовленной игры. Сначала
  * записывает временный файл, затем публикует его без замены чужого пакета.
  */
@@ -12,6 +12,7 @@
 #include <cctype>
 #include <fstream>
 #include <map>
+#include "../bsp/package.hpp"
 #include <string>
 
 namespace rse::mesh {
@@ -41,7 +42,7 @@ struct Reader {
     }
 };
 
-std::string modelName(View bytes,bool md3) {
+std::string entryName(View bytes,bool md3,bool maps) {
     if(bytes.size()>192) return {};
     std::string name;
     for(auto c:bytes) {
@@ -50,6 +51,8 @@ std::string modelName(View bytes,bool md3) {
         if(!(c>='a' && c<='z') && !(c>='0' && c<='9') && c!='/' && c!='_' && c!='-' && c!='.') return {};
         name+=static_cast<char>(c);
     }
+    if(maps)return name.starts_with("maps/") && name.ends_with(".bsp") && name.size()>9 && name.size()<56 &&
+        name.find("..")==name.npos && name.find('/',5)==name.npos?name:std::string{};
     if(!name.starts_with("models/") || name.find("..")!=std::string::npos ||
        name.find("/./")!=std::string::npos || name.find("//")!=std::string::npos || std::count(name.begin(),name.end(),'/')!=3) return {};
     if(md3) {
@@ -60,7 +63,7 @@ std::string modelName(View bytes,bool md3) {
     return {};
 }
 
-void readZip(Reader& src,Models& models,size_t& total,const std::atomic<bool>& stop) {
+void readZip(Reader& src,Models& models,size_t& total,const std::atomic<bool>& stop,bool maps=false) {
     auto tail=src.block(src.size-std::min<uint64_t>(src.size,65557),size_t(std::min<uint64_t>(src.size,65557)));
     check(tail.size()>=22);
     size_t end=tail.size()-22;
@@ -78,7 +81,7 @@ void readZip(Reader& src,Models& models,size_t& total,const std::atomic<bool>& s
         check(read<unsigned>(head,0)==0x02014b50);
         auto length=read<uint16_t>(head,28);
         auto raw=slice(directory,pos+46,length);
-        auto name=modelName(raw,true);
+        auto name=entryName(raw,true,maps);
         pos+=46+length+read<uint16_t>(head,30)+read<uint16_t>(head,32);
         check(pos<=directory.size());
         if(name.empty()) continue;
@@ -99,7 +102,7 @@ void readZip(Reader& src,Models& models,size_t& total,const std::atomic<bool>& s
     }
 }
 
-void readPak(Reader& src,Models& models,const std::atomic<bool>& stop) {
+void readPak(Reader& src,Models& models,const std::atomic<bool>& stop,bool maps=false) {
     auto header=src.block(0,12);
     auto size=read<unsigned>(header,8);
     check(read<unsigned>(header,0)==0x4b434150 && size%64==0 && size<=4u<<20);
@@ -107,7 +110,7 @@ void readPak(Reader& src,Models& models,const std::atomic<bool>& stop) {
     size_t total=0;
     for(size_t pos=0;pos<size;pos+=64) {
         cancelled(stop);
-        auto name=modelName(slice(directory,pos,56),false);
+        auto name=entryName(slice(directory,pos,56),false,maps);
         if(name.empty()) continue;
         auto bytes=read<unsigned>(directory,pos+60);
         check(bytes && bytes<=maxModel && (total+=bytes)<=maxPack);
@@ -133,8 +136,8 @@ std::vector<Vec> normals(const fs::path& path) {
 }
 
 struct Zip : ModelZip {
-    void publish(const fs::path& path,const std::atomic<bool>& stop) {
-        finish();
+    void publish(const fs::path& path,const std::atomic<bool>& stop,bool zip=true) {
+        if(zip)finish();
         fs::create_directories(path.parent_path());
         check(!(GetFileAttributesW(path.parent_path().c_str())&FILE_ATTRIBUTE_REPARSE_POINT));
         GUID guid{};
@@ -186,5 +189,42 @@ unsigned buildPack(const fs::path& folder,bool md3,const std::atomic<bool>& canc
     }
     if(zip.count) zip.publish(output,cancel);
     return zip.count;
+}
+
+/// Создаёт пакет один раз для данной версии архивов. Ошибки карты не портят остальные уровни.
+void buildLighting(const fs::path& folder,int version,const fs::path& target) {
+    const bool arena=version==46;
+    const auto base=folder/(arena?L"baseq3":version==29?L"id1":L"baseq2");
+    Models maps;
+    std::atomic<bool> stop{false};
+    for(int i=0;i<10;++i){
+        auto path=base/(L"pak"+std::to_wstring(i)+(arena?L".pk3":L".pak"));
+        if(!fs::is_regular_file(path))continue;
+        Reader archive(path);
+        size_t total=0;
+        if(arena)readZip(archive,maps,total,stop,true);
+        else readPak(archive,maps,stop,true);
+        size_t unique=0;
+        for(const auto& entry:maps)unique+=entry.second.size();
+        check(unique<=maxPack);
+    }
+    Zip pack;
+    for(auto it=maps.begin();it!=maps.end();){
+        Bytes result;
+        try {
+            auto& data=it->second;
+            check(read<int>(data,version==29?0:4)==version);
+            result=bsp::convert(data);
+        } catch(const std::invalid_argument&){
+            OutputDebugStringA(("RSE: skipped BSP "+it->first+"\n").c_str());
+        }
+        if(result.empty()){it=maps.erase(it);continue;}
+        if(version!=29)pack.add(it->first,result);
+        it->second=version==29?std::move(result):Bytes{};
+        ++it;
+    }
+    check(!maps.empty());
+    if(version==29)pack.data=bsp::litPack(maps);
+    pack.publish(target,stop,version!=29);
 }
 }

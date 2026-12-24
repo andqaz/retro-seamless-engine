@@ -27,7 +27,7 @@ JsonObject record(const JsonObject& library,const Game& game) {
 }
 
 bool privateKey(const hstring& key) {
-    for(auto k:{L"path",L"galleryId",L"coverFile",L"bannerFile",L"adapter",L"server",L"join",L"udpPort",L"steamId"})
+    for(auto k:{L"path",L"galleryId",L"coverFile",L"bannerFile",L"adapter",L"server",L"join",L"udpPort",L"gogId",L"steamId"})
         if(key==k)return true;
     return false;
 }

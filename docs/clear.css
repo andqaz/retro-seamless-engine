@@ -1,0 +1,13 @@
+/* Сравнение Clear сохраняет пропорции исходных кадров на всех экранах. */
+#clear{margin:76px 0;scroll-margin-top:95px}
+#clear h2 span{color:var(--amber)}
+#clear p{max-width:78ch;line-height:1.6}
+.clear-shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:26px 0}
+.clear-shot{padding:16px;border:1px solid var(--line);border-radius:12px;background:#161625}
+.clear-shot h3{margin:0 0 12px;font-size:24px}
+.clear-shot img{width:100%;height:auto;display:block;border-radius:6px}
+.clear-options{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 16px}
+.clear-options a{font:600 14px var(--mono);color:var(--paper);border-radius:5px;padding:9px;border:1px solid #484863;text-decoration:none}
+.clear-options a[aria-current],.clear-options a:hover{background:var(--amber);color:#100e18}
+.clear-shot p{font-size:15px;color:#d1d5ec}
+@media(max-width:950px){.clear-shots{grid-template-columns:1fr}}

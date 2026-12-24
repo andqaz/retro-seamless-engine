@@ -14,6 +14,8 @@
 <script defer src="catalog.js"></script>
 <script defer src="viewer.js"></script>
 <script defer src="downloads.js"></script>
+<link rel="stylesheet" href="clear.css">
+<script defer src="clear.js"></script>
 </head>
 <body>
 <header><div class="bar">
@@ -27,18 +29,18 @@
 <section class="hero">
 <canvas id="sunset" aria-hidden="true"></canvas>
 <div class="wrap">
-<small>WINDOWS 11 &nbsp; / &nbsp; x64 &nbsp; / &nbsp; <a id="release" href="https://github.com/andqaz/retro-seamless-engine/releases/latest">v1.0.4</a></small>
+<small>WINDOWS 11 &nbsp; / &nbsp; x64 &nbsp; / &nbsp; <a id="release" href="https://github.com/andqaz/retro-seamless-engine/releases/latest">v1.0.5</a></small>
 <h1>Retro Seamless<br><span>Engine</span></h1>
 <p>Rediscover the games you remember. Neural texture reconstruction, room-aware lighting and modern controls, tuned for each classic.</p>
 <div class="downloads" aria-label="Windows downloads" role="group">
-<a class="cta" id="installer" href="https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.4/RSE-1.0.4-Setup-x64.exe">
+<a class="cta" id="installer" href="https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.5/RSE-1.0.5-Setup-x64.exe">
 <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M8 1h4v7h4v2h-2v2h-2v2H8v-2H6v-2H4V8h4zM1 13h3v3h12v-3h3v6H1z"/></svg>
-<span>Download installer<small>EXE · v1.0.4 · 33.9 MB</small></span></a>
-<a class="cta" id="portable" href="https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.4/RSE-1.0.4-win-x64.zip">
+<span>Download installer<small>EXE · v1.0.5 · 46.7 MB</small></span></a>
+<a class="cta" id="portable" href="https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.5/RSE-1.0.5-win-x64.zip">
 <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M1 1h18v18H1zM3 3v14h14V3zM8 3h2v2H8zm2 2h2v2h-2zM8 7h2v2H8zm2 2h2v2h-2zM7 11h6v5H7zm2 2v1h2v-1z"/></svg>
-<span>Download portable<small>ZIP · v1.0.4 · 47.0 MB</small></span></a>
+<span>Download portable<small>ZIP · v1.0.5 · 61.0 MB</small></span></a>
 </div>
-<div class="hero-links"><a class="explore" href="https://github.com/andqaz/retro-seamless-engine#quick-start">Get started ↗</a><a class="explore" href="#neural">Run the model ↓</a><a class="explore" href="https://github.com/andqaz/retro-seamless-engine/releases/latest">Release notes ↗</a></div>
+<div class="hero-links"><a class="explore" href="#clear">Compare Clear ↓</a><a class="explore" href="https://github.com/andqaz/retro-seamless-engine#quick-start">Get started ↗</a><a class="explore" href="#neural">Run the model ↓</a><a class="explore" href="https://github.com/andqaz/retro-seamless-engine/releases/latest">Release notes ↗</a></div>
 </div></section>
 <div class="wrap">
 <section class="lab" id="comparison" aria-label="Gameplay comparison">
@@ -63,8 +65,27 @@
 <p id="method"></p>
 <a id="left" href="images/desk-before.png">Original PNG ↗</a> &nbsp; <a id="right" href="images/desk-hd.png">Enhanced PNG ↗</a></details>
 </section>
+<section id="clear" aria-labelledby="clear-title">
+<small>NEW IN 1.0.5 &nbsp; / &nbsp; CLEAR</small>
+<h2 id="clear-title">Keep the light.<br><span>Dial back the grain.</span></h2>
+<p>Clear is for scenes where sharpening makes a wall look gritty or adds a bright outline to a sleeve. It reduces texture noise while keeping the lighting and texture upscaling available for your game.</p><p>Choose Clean lighting for a lighter touch. Clean max starts with Maximum, switches on noise reduction and sets detail, surface enhancement and recovery to zero. It also lowers the atmosphere setting from 80 to 48 when lighting is active. Use Reduce texture noise to tune a custom profile.</p>
+<div class="clear-shots">
+<article class="clear-shot" data-game="Half-Life">
+<h3>Half-Life</h3>
+<a href="images/clear-hl-clear.jpg"><img width="1920" height="1080" loading="lazy" src="images/clear-hl-clear.jpg" alt="Half-Life — RSE + Clear"></a>
+<div class="clear-options"><a href="images/clear-hl-original.jpg">Original</a><a href="images/clear-hl-rse.jpg">RSE</a><a href="images/clear-hl-clear.jpg" aria-current="true">RSE + Clear</a></div>
+<a class="explore" href="https://youtu.be/1_gkBRdLdls">Watch Half-Life on YouTube ↗</a>
+<p>Compare the floor between the consoles, then the lettering and seams on the cabinets.</p></article>
+<article class="clear-shot" data-game="Quake">
+<h3>Quake</h3>
+<a href="images/clear-quake-clear.jpg"><img width="1920" height="1080" loading="lazy" src="images/clear-quake-clear.jpg" alt="Quake — RSE + Clear"></a>
+<div class="clear-options"><a href="images/clear-quake-original.jpg">Original</a><a href="images/clear-quake-enhanced.jpg">Enhanced</a><a href="images/clear-quake-rse.jpg">RSE</a><a href="images/clear-quake-clear.jpg" aria-current="true">RSE + Clear</a></div>
+<a class="explore" href="https://youtu.be/iIUM33QAOp0">Watch Quake on YouTube ↗</a>
+<p>Look at the stone arch and the light on the walkway. Enhanced is the official re-release. Both RSE runs use classic Quake.</p></article>
+</div><p>These are separate gameplay recordings. Camera positions differ slightly. The lighting was rendered in game. Texture processing depends on the renderer and is unavailable on some games. Select a label to switch views or open the image at full size.</p>
+</section>
 <section id="lighting" aria-labelledby="light-title">
-<small>NEW IN 1.0.4 &nbsp; / &nbsp; HALF-LIFE</small>
+<small>INTRODUCED IN 1.0.4 &nbsp; / &nbsp; HALF-LIFE</small>
 <h2 id="light-title">RSE Lumen 2<br><span>Where the light bounces.</span></h2>
 <p>Look at the floor beside the desk and the walls near the monitors. Lumen 2 estimates the color and reach of each light, then carries some of that color into shadow via nearby surfaces.</p>
 <h3>Security desk</h3><div class="light-pair">

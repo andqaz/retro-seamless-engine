@@ -47,6 +47,7 @@ std::wstring engine(const Game& game,const fs::path& dir,fs::path& exe) {
     const auto fps=std::to_wstring(game.fps);
     auto af=std::to_wstring(filters[game.filter]);
     bool full=game.fullscreen({width,height});
+    if((game.id==L"quake" || game.id==L"quake2") && game.captureFrames())full=false;
     std::wstring size=(full?L"-fullscreen":L"-window")+std::wstring(L" -width ")+w+L" -height "+h;
     if(game.id==L"doom") {
         exe=dir/L"uzdoom.exe";
@@ -107,7 +108,7 @@ std::wstring engine(const Game& game,const fs::path& dir,fs::path& exe) {
         };
         set(L"maintas",L"true");
         set(L"windowed",L"true");
-        set(L"fullscreen",L"true");
+        set(L"fullscreen",game.screenMode==ScreenMode::Windowed?L"false":L"true");
         set(L"renderer",L"opengl");
         set(L"adjmouse",L"true");
         set(L"maxgameticks",L"30");

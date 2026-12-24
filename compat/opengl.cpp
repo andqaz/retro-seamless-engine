@@ -9,6 +9,7 @@
 #include <cstring>
 #include "enhance/gl.hpp"
 #include "enhance/material_gl.hpp"
+#include "enhance/map_gl.hpp"
 #include "enhance/projected_shadow.hpp"
 
 #include "enhance/scene_camera.hpp"
@@ -114,6 +115,9 @@ BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
     HMODULE api = GetModuleHandleW(L"opengl32.dll");
     if (!api) return FALSE;
 #define RSE_GL(name,index) functions[index] = GetProcAddress(api, #name); if (!functions[index]) return FALSE;
+#include "rsegl.inc"
+#undef RSE_GL
+#define RSE_GL(name,index) if(strcmp(#name,"glTexImage2D")==0)functions[index]=reinterpret_cast<FARPROC>(rse::maps::upload);
 #include "rsegl.inc"
 #undef RSE_GL
     // MiniGL-клиенты выбирают формат через WGL. Системная привязка окна

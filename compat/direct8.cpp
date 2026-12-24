@@ -74,7 +74,9 @@ HRESULT WINAPI resetDevice(IDirect3DDevice8*, D3DPRESENT_PARAMETERS* pp) {
     auto d=deviceView.real;
     materials.clear();
     enhancement.clear(d);
-    return d->lpVtbl->Reset(d,pp);
+    const auto hr=d->lpVtbl->Reset(d,pp);
+    if(SUCCEEDED(hr))rse::enhance::attachDepth8(d,pp);
+    return hr;
 }
 ULONG WINAPI releaseDevice(IDirect3DDevice8*) {
     auto d=deviceView.real;
@@ -86,14 +88,20 @@ ULONG WINAPI releaseDevice(IDirect3DDevice8*) {
 HRESULT WINAPI present(IDirect3DDevice8 *d, const RECT *src, const RECT *dst, HWND window, const RGNDATA *dirty) {
     auto *real = reinterpret_cast<Forward<IDirect3DDevice8> *>(d)->real;
     materials.poll(real);
-    const auto hr=enhancement.process(real,rse::enhance::settings());
+    const bool capture=capture8::requested();
+    if(capture && rse::enhance::depthLightingEnabled())capture8::frame(real,"rse-before.bmp");
+    HRESULT hr=S_FALSE;
+    if(rse::enhance::depthLightingEnabled()) {
+        rse::enhance::DepthRead8 z(real);
+        if(z.detached)hr=enhancement.process(real,rse::enhance::settings(),z.texture);
+    } else hr=enhancement.process(real,rse::enhance::settings());
     static HRESULT previous=S_FALSE;
     if(previous!=hr) {
         rse::mode("Enhance8",0,0,hr);
         previous=hr;
     }
     rse::clock().wait();
-    capture8::frame(real);
+    if(capture)capture8::frame(real,"rse-frame.bmp");
     const auto result = real->lpVtbl->Present(real,src,dst,window,dirty);
     if (SUCCEEDED(result)) rse::clock().finish();
     return result;
@@ -114,6 +122,9 @@ HRESULT WINAPI createDevice(IDirect3D8 *a, UINT adapter, D3DDEVTYPE type, HWND f
                 SetWindowPos(wnd,HWND_TOP,x,y,pp->BackBufferWidth,pp->BackBufferHeight,SWP_FRAMECHANGED);
             }
         }
+        if(rse::enhance::depthLightingEnabled())
+            rse::mode("Depth8",pp?pp->BackBufferWidth:0,pp?pp->BackBufferHeight:0,
+                      rse::enhance::attachDepth8(*out,pp));
         prepareDevice(device);
         device.Present = present;
         if(rse::enhance::textureCache()){

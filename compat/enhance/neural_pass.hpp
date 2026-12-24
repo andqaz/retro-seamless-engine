@@ -11,8 +11,8 @@ namespace rse::enhance {
 /// Выполняет один проход для каждых 4×4 пикселей исходного окна.
 class NeuralPass {
     winrt::com_ptr<ID3D11PixelShader> shader;
-    std::array<winrt::com_ptr<ID3D11RenderTargetView>,4> targets;
-    std::array<winrt::com_ptr<ID3D11ShaderResourceView>,4> maps;
+    std::array<winrt::com_ptr<ID3D11RenderTargetView>,6> targets;
+    std::array<winrt::com_ptr<ID3D11ShaderResourceView>,6> maps;
     D3D11_VIEWPORT viewport{};
 public:
     static constexpr char code[]=
@@ -38,18 +38,18 @@ public:
         check_hresult(device->CreatePixelShader(bytecode->GetBufferPointer(),bytecode->GetBufferSize(),nullptr,shader.put()));
     }
 
-    /// Сохраняет анализ в t2–t4 и t8. Владелец восстанавливает viewport и снимает привязки.
+    /// Сохраняет анализ в t2–t4 и t8–t10. Владелец восстанавливает viewport и снимает привязки.
     void analyze(ID3D11DeviceContext* context) const {
-        ID3D11RenderTargetView* outputs[]={targets[0].get(),targets[1].get(),targets[2].get(),targets[3].get()};
-        context->OMSetRenderTargets(4,outputs,nullptr);
+        ID3D11RenderTargetView* outputs[]={targets[0].get(),targets[1].get(),targets[2].get(),targets[3].get(),targets[4].get(),targets[5].get()};
+        context->OMSetRenderTargets(6,outputs,nullptr);
         context->RSSetViewports(1,&viewport);
         context->PSSetShader(shader.get(),nullptr,0);
         context->Draw(3,0);
         context->OMSetRenderTargets(0,nullptr,nullptr);
         ID3D11ShaderResourceView* inputs[]={maps[0].get(),maps[1].get(),maps[2].get()};
         context->PSSetShaderResources(2,3,inputs);
-        auto energy=maps[3].get();
-        context->PSSetShaderResources(8,1,&energy);
+        ID3D11ShaderResourceView* lighting[]={maps[3].get(),maps[4].get(),maps[5].get()};
+        context->PSSetShaderResources(8,3,lighting);
     }
 };
 }

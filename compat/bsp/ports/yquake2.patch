@@ -1,0 +1,128 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 309fde2..1c715db 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -895 +895,7 @@ endif()
+ endif()
++
++enable_language(CXX)
++set(RSE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../compat/bsp")
++target_sources(ref_gl3 PRIVATE "${RSE_DIR}/pose.cpp" "${RSE_DIR}/probe.cpp")
++target_include_directories(ref_gl3 PRIVATE "${RSE_DIR}")
++set_source_files_properties("${RSE_DIR}/pose.cpp" "${RSE_DIR}/probe.cpp" PROPERTIES COMPILE_OPTIONS "/std:c++20;/EHsc;/D_CRT_SECURE_NO_WARNINGS")
+diff --git a/src/client/refresh/gl3/gl3_main.c b/src/client/refresh/gl3/gl3_main.c
+index 7da3ab2..a2ac062 100644
+--- a/src/client/refresh/gl3/gl3_main.c
++++ b/src/client/refresh/gl3/gl3_main.c
+@@ -1 +1,2 @@
++#include "pose.h"
+ /*
+@@ -1968,3 +1969,5 @@ GL3_RenderView(refdef_t *fd)
+ 
+-	R_SetFrustum(vup, vpn, vright, gl3_origin,
++	RseView(gl3_origin,vpn,vright,vup,r_newrefdef.fov_x,r_newrefdef.fov_y);
++    for(int j=0;j<r_newrefdef.num_dlights;j++)RseEmitter(r_newrefdef.dlights[j].origin,r_newrefdef.dlights[j].intensity,r_newrefdef.dlights[j].color);
++    R_SetFrustum(vup, vpn, vright, gl3_origin,
+ 		r_newrefdef.fov_x, r_newrefdef.fov_y, frustum);
+diff --git a/src/client/refresh/gl3/gl3_mesh.c b/src/client/refresh/gl3/gl3_mesh.c
+index 5b3407c..901c38a 100644
+--- a/src/client/refresh/gl3/gl3_mesh.c
++++ b/src/client/refresh/gl3/gl3_mesh.c
+@@ -1 +1,2 @@
++#include "pose.h"
+ /*
+@@ -48,2 +49,3 @@ extern vec3_t lightspot;
+ typedef struct gl3_shadowinfo_s {
++    int rseProject;
+ 	vec3_t    lightspot;
+@@ -132,3 +134,19 @@ DrawAliasFrameLerp(dmdl_t *paliashdr, entity_t* entity, vec3_t shadelight)
+ 	// TODO: maybe we could somehow store the non-rotated normal and do the dot in shader?
+-	float* shadedots = r_avertexnormal_dots[((int)(entity->angles[1] *
++	float rseDir[3],rseTint[3],local[3]; int useIncident=0;
++    if(!colorOnly && !(entity->flags & RF_FULLBRIGHT)){
++        if(r_newrefdef.lightstyles)for(int j=0;j<MAX_LIGHTSTYLES;j++)RseStyle(j,r_newrefdef.lightstyles[j].rgb[0]);
++        RseIrradiance(entity->origin);
++        for(int j=0;j<r_newrefdef.num_dlights;j++){
++            dlight_t *dl=&r_newrefdef.dlights[j];
++            RseFlash(dl->origin,dl->intensity,dl->color);
++        }
++        if((useIncident=RseResolve(rseTint,rseDir))){
++            AngleVectors(entity->angles,vectors[0],vectors[1],vectors[2]);
++            for(int j=0;j<3;j++){
++                local[j]=DotProduct(vectors[j],rseDir)*(j==1?-1.f:1.f);
++                shadelight[j]*=rseTint[j];
++            }
++        }
++    }
++    float* shadedots = r_avertexnormal_dots[((int)(entity->angles[1] *
+ 				(SHADEDOT_QUANT / 360.0))) & (SHADEDOT_QUANT - 1)];
+@@ -266,2 +284,7 @@ DrawAliasFrameLerp(dmdl_t *paliashdr, entity_t* entity, vec3_t shadelight)
+ 				l = shadedots[verts[index_xyz].lightnormalindex];
++                if(useIncident && verts[index_xyz].lightnormalindex<NUMVERTEXNORMALS && ov[index_xyz].lightnormalindex<NUMVERTEXNORMALS){
++                    float nd=frontlerp*DotProduct(local,r_avertexnormals[verts[index_xyz].lightnormalindex])
++                        +backlerp*DotProduct(local,r_avertexnormals[ov[index_xyz].lightnormalindex]);
++                    l=.85f+.96f*fmaxf(nd,0.f)+.30f*fminf(nd,0.f);
++                }
+ 
+@@ -346,3 +369,3 @@ DrawAliasShadow(gl3_shadowinfo_t* shadowInfo)
+ 	// all in this scope is to set s_lerped
+-	{
++    {
+ 		daliasframe_t *frame, *oldframe;
+@@ -391,3 +414,3 @@ DrawAliasShadow(gl3_shadowinfo_t* shadowInfo)
+ 	// GL1 uses alpha 0.5, but in GL3 0.3 looks better
+-	GLfloat color[4] = {0, 0, 0, 0.3};
++	GLfloat color[4] = {0,0,0,.3f};
+ 
+@@ -429,3 +452,4 @@ DrawAliasShadow(gl3_shadowinfo_t* shadowInfo)
+ 
+-			point[0] -= shadevector[0] * (point[2] + lheight);
++			if(!shadowInfo->rseProject){
++            point[0] -= shadevector[0] * (point[2] + lheight);
+ 			point[1] -= shadevector[1] * (point[2] + lheight);
+@@ -433,3 +457,4 @@ DrawAliasShadow(gl3_shadowinfo_t* shadowInfo)
+ 
+-			VectorCopy(point, buf[i].pos);
++			}
++            VectorCopy(point, buf[i].pos);
+ 
+@@ -488,3 +513,4 @@ DrawAliasShadow(gl3_shadowinfo_t* shadowInfo)
+ 	glBufferData(GL_ELEMENT_ARRAY_BUFFER, da_count(idxBuf)*sizeof(GLushort), idxBuf.p, GL_STREAM_DRAW);
+-	glDrawElements(GL_TRIANGLES, da_count(idxBuf), GL_UNSIGNED_SHORT, NULL);
++	if(shadowInfo->rseProject)return;
++    glDrawElements(GL_TRIANGLES, da_count(idxBuf), GL_UNSIGNED_SHORT, NULL);
+ 	++gl3_num3Ddraws;
+@@ -948,2 +974,3 @@ void GL3_ResetShadowAliasModels(void)
+ 
++#include "yamagi.inc"
+ void GL3_DrawAliasShadows(void)
+@@ -982,3 +1009,3 @@ void GL3_DrawAliasShadows(void)
+ 
+-		DrawAliasShadow(si);
++		RseAliasPose(si);
+ 	}
+diff --git a/src/client/refresh/gl3/gl3_model.c b/src/client/refresh/gl3/gl3_model.c
+index 21f384a..04a105d 100644
+--- a/src/client/refresh/gl3/gl3_model.c
++++ b/src/client/refresh/gl3/gl3_model.c
+@@ -1 +1,2 @@
++#include "pose.h"
+ /*
+@@ -721,3 +722,4 @@ Mod_ForName(const char *name, gl3model_t *parent_model, qboolean crash)
+ 		case IDBSPHEADER:
+-			Mod_LoadBrushModel(mod, buf, modfilelen);
++			RseMap(buf,modfilelen);
++            Mod_LoadBrushModel(mod, buf, modfilelen);
+ 			break;
+diff --git a/src/client/refresh/gl3/gl3_sdl.c b/src/client/refresh/gl3/gl3_sdl.c
+index 6f667be..a3b8a9a 100644
+--- a/src/client/refresh/gl3/gl3_sdl.c
++++ b/src/client/refresh/gl3/gl3_sdl.c
+@@ -1 +1,2 @@
++void RsePresent(void);
+ /*
+@@ -116,3 +117,3 @@ void GL3_SwapWindow(void)
+ {
+-	SDL_GL_SwapWindow(window);
++	{ RsePresent(); SDL_GL_SwapWindow(window); }
+ }

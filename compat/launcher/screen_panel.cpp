@@ -10,6 +10,7 @@
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
 #include "dashboard.hpp"
+#include "graphics_presets.hpp"
 #include "localization.hpp"
 
 using namespace winrt;
@@ -39,8 +40,11 @@ void Dashboard::setupScreen() {
             game.displaySize={};
             game.aspect=game.resolution=0;
         }
-        showScreen();
-        save();
+        rse::refreshPreset(game);
+        loading=true;
+        showGraphics();
+        loading=false;
+        commitProfile();
     });
     root.FindName(L"Aspect").as<ComboBox>().SelectionChanged([this](auto&&,auto&&) {
         if(updatingScreen || loading)return;

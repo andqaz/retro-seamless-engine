@@ -3,6 +3,7 @@
  * копиями запросов, при выборе другой игры их результаты отбрасываются.
  */
 #define NOMINMAX
+#include "gog_art.hpp"
 #include <windows.h>
 #undef GetCurrentTime
 #include <shlwapi.h>
@@ -62,6 +63,42 @@ void preview(Image image,const rse::mesh::Bytes& data) {
 }
 
 void Dashboard::setupArtworkSearch() {
+    struct GogQueue {
+        std::future<bool> work;
+        std::map<std::pair<unsigned,bool>,std::chrono::steady_clock::time_point> retry;
+        unsigned active{};
+    };
+    auto queue=std::make_shared<GogQueue>();
+    timer.Tick([this,queue](auto&&,auto&&){
+        using Clock=std::chrono::steady_clock;
+        if(queue->work.valid()) {
+            if(queue->work.wait_for(std::chrono::seconds(0))!=std::future_status::ready)return;
+            try {
+                if(!queue->work.get())OutputDebugStringW(L"RSE: incomplete GOG artwork.\n");
+            } catch(const std::exception&) {OutputDebugStringW(L"RSE: GOG cache unavailable.\n");}
+              catch(const hresult_error&) {OutputDebugStringW(L"RSE: GOG catalog unavailable.\n");}
+            filterGames();
+            if(selected<library.games.size() && library.games[selected].gogId==queue->active) {
+                showArtwork();
+                describeGame();
+            }
+        }
+        auto start=[&](unsigned id) {
+            if(!id)return false;
+            auto& next=queue->retry[{id,library.showCovers}];
+            if(next>Clock::now())return false;
+            next=Clock::now()+std::chrono::minutes(15);
+            queue->active=id;
+            std::packaged_task<bool()> task([id,base=library.base,lang=rse::i18n::languageCode(),images=library.showCovers]{
+                return rse::gog::fetch(base,id,lang,images);
+            });
+            queue->work=task.get_future();
+            std::thread(std::move(task)).detach();
+            return true;
+        };
+        if(selected<library.games.size() && start(library.games[selected].gogId))return;
+        for(const auto& game:library.games)if(start(game.gogId))break;
+    });
     auto imports=std::make_shared<SteamImport>();
     timer.Tick([this,imports](auto&&,auto&&){
         try {

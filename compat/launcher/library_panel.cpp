@@ -11,17 +11,33 @@
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Microsoft.UI.Xaml.Media.Imaging.h>
+#include <winrt/Microsoft.UI.Xaml.Media.h>
+#include <algorithm>
 #include <winrt/Windows.System.h>
 #include <winrt/Microsoft.UI.Xaml.Input.h>
 #include "dashboard.hpp"
+#include "graphics_presets.hpp"
 #include "localization.hpp"
 #include "steam_library.hpp"
+#include "gog_library.hpp"
 #pragma comment(lib,"ole32.lib")
 #pragma comment(lib,"uuid.lib")
 
 using namespace winrt;
 using namespace Microsoft::UI::Xaml;
 using namespace Controls;
+
+namespace {
+/// Находит область прокрутки внутри активного шаблона списка WinUI.
+ScrollViewer listScroller(DependencyObject const& node) {
+    if(auto viewer=node.try_as<ScrollViewer>()) return viewer;
+    const auto count=Media::VisualTreeHelper::GetChildrenCount(node);
+    for(int i=0;i<count;++i) {
+        if(auto child=listScroller(Media::VisualTreeHelper::GetChild(node,i))) return child;
+    }
+    return nullptr;
+}
+}
 
 void Dashboard::selectFirstGame() {
     auto nav=root.FindName(L"Nav").as<NavigationView>();
@@ -131,15 +147,29 @@ void Dashboard::setupLibrary(HWND owner) {
     auto report=[owner](const hresult_error& e){
         MessageBoxW(owner,e.message().c_str(),L"RSE library",MB_OK|MB_ICONWARNING);
     };
-    auto add=[this,search,report](const std::filesystem::path& path,unsigned app,const std::wstring& title){
+    auto add=[this,search,report](const std::filesystem::path& path,unsigned app,const std::wstring& title,unsigned gog=0){
         try {
             auto previous=library.games.size();
             auto index=library.addGame(path,false,app);
             if(index!=previous && app && library.games[index].executable!=path) library.relocate(index);
-            if(index==previous) {
-                if(app) library.games[index].name=title;
+            if(index==previous || gog) {
+                auto& game=library.games[index];
+                const auto oldId=game.gogId;
+                if(index==previous && (app || gog))game.name=title;
+                if(index==previous && (gog==1435828198u || gog==1441704824u || gog==1441704920u))
+                    game.defaultFps=game.fps=120;
+                game.gogId=gog;
+                if(index==previous) {
+                    // Для новой установки включаем эффекты без подготовки копии моделей.
+                    game.quality=rse::Quality::Maximum;
+                    rse::refreshPreset(game);
+                }
                 try { library.save(); }
-                catch(...) { library.games.pop_back(); throw; }
+                catch(...) {
+                    if(index==previous)library.games.pop_back();
+                    else game.gogId=oldId;
+                    throw;
+                }
             }
             search.Text(L"");
             filterGames();
@@ -151,23 +181,44 @@ void Dashboard::setupLibrary(HWND owner) {
     auto list=root.FindName(L"SteamList").as<ComboBox>();
     auto button=root.FindName(L"AddSteam").as<Button>();
     auto entries=std::make_shared<std::vector<rse::steam::Entry>>();
-    steam.Opening([this,entries,list,report](auto&&,auto&&){
+    auto gog=root.FindName(L"GogSource").as<RadioButton>();
+    auto file=root.FindName(L"GogFile").as<Button>();
+    auto refresh=[this,entries,list,report,gog,file](auto&&,auto&&){
+        const bool fromGog=gog.IsChecked().Value();
+        file.Visibility(fromGog?Visibility::Visible:Visibility::Collapsed);
         list.Items().Clear();
         entries->clear();
-        try { *entries=rse::steam::installed(); }
+        try {
+            if(fromGog) {
+                for(auto& game:rse::gog::installed())entries->push_back({game.id,game.title,game.exe});
+            } else *entries=rse::steam::installed();
+        }
         catch(const hresult_error& e) { report(e); }
         for(const auto& entry:*entries) list.Items().Append(box_value(hstring(entry.title)));
         root.FindName(L"SteamInfo").as<TextBlock>().Text(entries->empty()?
-            rse::i18n::label(L"No completed installations found."):rse::i18n::label(L"Uses Steam to launch. No game files are copied."));
+            rse::i18n::label(L"No completed installations found."):fromGog?L"GOG · EXE":rse::i18n::label(L"Uses Steam to launch. No game files are copied."));
+    };
+    steam.Opening(refresh);
+    gog.Checked(refresh);
+    gog.Unchecked(refresh);
+    file.Click([owner,steam,add,report](auto&&,auto&&){
+        steam.Hide();
+        try {
+            auto path=chooseGog(owner);
+            if(path.empty())return;
+            auto entry=rse::gog::manifest(path);
+            add(entry.exe,0,entry.title,entry.id);
+        } catch(const hresult_error& e){report(e);}
     });
     button.IsEnabled(false);
     list.SelectionChanged([list,button](auto&&,auto&&){button.IsEnabled(list.SelectedIndex()>=0);});
-    button.Click([entries,add,list,steam](auto&&,auto&&){
+    button.Click([entries,add,list,steam,gog](auto&&,auto&&){
         auto selectedIndex=static_cast<size_t>(list.SelectedIndex());
         if(selectedIndex>=entries->size()) return;
         const auto& entry=entries->at(selectedIndex);
         steam.Hide();
-        add(entry.folder,entry.appId,entry.title);
+        if(gog.IsChecked().Value())add(entry.folder,0,entry.title,entry.appId);
+        else add(entry.folder,entry.appId,entry.title);
     });
     auto choose=[owner,report,add](auto&&,auto&&){
         try {
@@ -205,18 +256,34 @@ void Dashboard::setupLibrary(HWND owner) {
     root.FindName(L"CancelRemove").as<Button>().Click([this](auto&&,auto&&){
         root.FindName(L"RemoveGame").as<Button>().Flyout().Hide();
     });
-    root.FindName(L"ConfirmRemove").as<Button>().Click([this,nav,search,report](auto&&,auto&&){
+    root.FindName(L"ConfirmRemove").as<Button>().Click([this,nav,report](auto&&,auto&&){
         const auto key=unbox_value_or<hstring>(root.FindName(L"RemoveTitle").as<TextBlock>().Tag(),L"");
         root.FindName(L"RemoveGame").as<Button>().Flyout().Hide();
         auto index=selected;
         if(preparation.valid() || index>=library.games.size() ||
            library.games[index].selectionKey()!=key.c_str()) return;
+        auto list=root.FindName(L"GameList").as<ListView>();
+        const int row=list.SelectedIndex();
+        auto viewer=listScroller(list);
+        const double offset=viewer?viewer.VerticalOffset():0.;
         try { library.removeGame(index); }
         catch(const hresult_error& e) { report(e); return; }
-        selected=0;
+
+        // После удаления индексы профилей смещаются. Выбираем соседнюю строку
+        // в текущей выдаче и восстанавливаем прокрутку после разметки WinUI.
+        selected=static_cast<unsigned>(library.games.size());
         nav.SelectedItem(nullptr);
-        search.Text(L"");
         filterGames();
-        selectFirstGame();
+        const int count=static_cast<int>(list.Items().Size());
+        if(count) {
+            const int next=std::clamp(row,0,count-1);
+            openGame(unbox_value<unsigned>(list.Items().GetAt(next)));
+        } else {
+            selectFirstGame();
+        }
+        if(viewer && count) {
+            list.UpdateLayout();
+            viewer.ChangeView(nullptr,std::min(offset,viewer.ScrollableHeight()),nullptr,true);
+        }
     });
 }

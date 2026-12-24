@@ -5,7 +5,39 @@
  */
 R"RSE(
 #ifdef RSE_CAPTURE
+)RSE"
+#include "pbr_resolve.inc"
+R"RSE(
 Texture2D irradianceMap : register(t8);
+// В обоих путях вывода свет накладывается после восстановления текстур.
+// Сохраняем чёрный, насыщенные блики и штрихи интерфейса.
+float3 screenBounce(float4 transport,float3 c,float contrast,float lightLevel) {
+    float receiver=smoothstep(.018,.11,luma(c))*(1.-smoothstep(.66,.95,luma(c)));
+    float weight=receiver*saturate(lightLevel*2.8)*(1.-smoothstep(.17,.48,contrast));
+    // Ограничиваем общий белый компонент в тени, сохраняя цвет отражателя.
+    float neutral=luma(transport.rgb);
+    float3 spill=transport.rgb-neutral*(.33+.25*saturate(transport.w*2.));
+    float3 reflected=spill*(.44+.65*c)*(1.-c);
+    return weight*clamp(reflected-c*transport.w*.58,-.09,.115);
+}
+// Мягкое разделение освещённых и затенённых плоскостей. Поправка
+// ограничена цветом материала, чёрным и белым уровнями исходного SDR.
+float3 sceneFinish(float3 lit,float3 c,float3 middle,float3 room,float4 flux,float edge,float keep,float lightLevel) {
+    float y0=luma(c), region=luma(room), plane=luma(middle);
+    float mask=smoothstep(.018,.11,y0)*(1.-smoothstep(.70,.94,y0));
+    mask*=(1.-keep)*(1.-smoothstep(.17,.43,edge))*saturate(lightLevel*2.78);
+    // Масштабируем цвет поверхности целиком, чтобы тени сохраняли насыщенность.
+    float envelope=clamp(plane-region,-.16,.16);
+    float dusk=(1.-smoothstep(.055,.19,region))*smoothstep(-.045,.09,envelope);
+    float gain=.54*envelope-.27*flux.a+.17*dusk*(1.-flux.a);
+    // На равномерном грунте рассеянный свет уже учтён в screenBounce.
+    // Дополнительный перенос разрешаем только около ярких источников.
+    float energy=luma(flux.rgb);
+    float source=smoothstep(.075,.28,energy)*smoothstep(.16,.4,max(region,plane));
+    float3 spill=flux.rgb*source*(1.-flux.a)*.27;
+    float3 delta=lit*gain+(1.-lit)*spill;
+    return lit+mask*clamp(delta,-lit*.24,min(.10,lit*.32));
+}
 Texture2D spatialResidual : register(t5);
 // Поперечный профиль оцениваем по двум радиусам уже собранной окрестности.
 // Для плоской поверхности и резкой границы силуэта перенос отключается.
@@ -72,7 +104,8 @@ float3 renderGenerated(float2 uv,float3 c,float3 a,float3 b,float3 d,float3 e,
     float chroma=smoothstep(.004,.08,length(c-l)+length(room-wide));
     float3 indirect=clamp(tint-luma(tint),-.026,.026)*chroma;
     float orientation=(mat.x-.48)*smoothstep(.008,.09,abs(nearY-mid)+abs(band));
-    float contact=smoothstep(.08,.74,scene.w)*plane*shadow;
+    float continuity=1.-smoothstep(.035,.15,abs(nearY-mid)+.42*contrast);
+    float contact=smoothstep(.08,.74,scene.w)*plane*shadow*continuity;
     float diffuse=plane*(.30*tone+.042*orientation+.05*band);
     float directional=.012*band+.023*clamp(nearY-mid,-.085,.085);
     float3 base=c+light*matte*shadow*(diffuse+plane*(.72*indirect+directional));
@@ -81,9 +114,9 @@ float3 renderGenerated(float2 uv,float3 c,float3 a,float3 b,float3 d,float3 e,
     // Рассеяние окрашенного света вокруг ярких поверхностей. Расчёт
     // использует исходный кадр, без смещения относительно камеры.
     float4 illumination=irradianceMap.SampleLevel(diffuseSampler,uv,0);
-    float3 energy=illumination.rgb;
+    float3 energy=options.w>0.?0.:illumination.rgb;
     // Окклюзия действует только при локальной опоре на контактную тень.
-    base-=c*illumination.w*contact*matte*light*.35;
+    if(options.w<=0.)base-=c*illumination.w*contact*matte*light*.35;
     float3 glow=max(midColor-.58,0.)+max(nearColor-.81,0.);
     float3 reflection=max(0.,energy-room*room*.62);
     // Отделяем цвет лампы от её яркости. Свет меняет оттенок приёмника,
@@ -168,7 +201,10 @@ float3 renderGenerated(float2 uv,float3 c,float3 a,float3 b,float3 d,float3 e,
     float3 sculpt=hue*max(relief,-.093*l);
     base+=light*skin*plane*shadow*matte*min(.038,.18*max(nearY-mid,0.))*(1.-c);
     base+=shaping*sculpt;
-    float3 restored=base+confidence*strength*clamp(detail*(1.1+.75*mat.w),-ceiling,ceiling);
+    // Нестабильную фактуру отличаем от линии по согласованности осей
+    // и диагоналей. На шуме ослабляем именно добавку декодера.
+    float stableDetail=.26+.74*max(structureWeight,supported);
+    float3 restored=base+stableDetail*confidence*strength*clamp(detail*(1.1+.75*mat.w),-ceiling,ceiling);
     restored+=strength*broad*hue*(1.-smoothstep(.028,.11,textureBand));
     // Движение определяет, можно ли взять историю для сглаживания.
     if(options.x==2 && flow.z>.05) {
@@ -183,16 +219,53 @@ float3 renderGenerated(float2 uv,float3 c,float3 a,float3 b,float3 d,float3 e,
     // широкие градиенты сохраняют исходный цвет и плотность.
     float exposure=light*.065*l*(1.-smoothstep(.055,.22,l));
     float lowResponse=lowLightRelief(l,nearY,mid,axial,corners,structureWeight,skin,recovered);
-    restored+=exposure+lowResponse*hue*matte*saturate(light+strength*.50);
+    restored+=exposure+step(.0001,strength)*lowResponse*hue*matte*saturate(light+strength*.50);
     restored+=(restored-luma(restored))*amount.y*.026;
     restored=ambientBalance(restored,c,midColor,room,saturate(amount.y*2.95)*saturate(finishing.z*1.25)*(1.-.87*skin));
     // Холодный рассеянный свет в нейтральных тенях и мягкое заполнение
     // участков тёплого материала. Чистый чёрный и цветные лампы не трогаем.
     float3 shade=lowLightBounce(c,l,nearColor,mid,light)*.42;
     restored+=shade*matte;
+    if(options.w>0.)restored+=screenBounce(illumination,c,contrast,scale.z);
     float3 lit=lerp(preserveHighlights(c,restored),c,keep);
-    return saturate(protectShadow(c,lit,l,contrast)+(coverage-c));
+    lit=protectShadow(c,lit,l,contrast);
+    if(options.w>0.){
+        lit=sceneFinish(lit,c,midColor,room,illumination,contrast,keep,scale.z);
+        // Деталь между двумя масштабами без усиления одиночных пикселей.
+        float meso=nearY-luma(pyramidAt(uv,2.6).rgb);
+        float trustBand=continuity*.55*confidence*(1.-keep)*(1.-.68*mat.y)*smoothstep(.022,.12,l);
+        float reliefGain=clamp((meso+.38*(l-nearY))/(.16+l),-.19,.19);
+        lit+=step(.0001,strength)*lit*reliefGain*trustBand*saturate(amount.y*3.)*(.75+.62*mat.z);
+        float coveragePBR=continuity*confidence*matte*(1.-keep)*smoothstep(.018,.082,l)*(1.-smoothstep(.69,.94,l));
+        lit+=materialLighting(uv,lit,axial,corners,illumination)*coveragePBR*saturate(scale.z*2.78)*saturate(finishing.x*3.);
+        float grade=(1.-keep)*matte*saturate(scale.z*2.78)*(1.-smoothstep(.18,.45,contrast));
+        lit=finishLight(lit,grade);
+    }
+    // Ограничиваем перенос яркости с фона, сохраняя сглаживание силуэта.
+    float crossEdge=smoothstep(.032,.16,abs(mid-nearY))*(1.-smoothstep(.015,.09,abs(l-nearY)));
+    float shift=luma(lit-c);
+    float excess=shift-clamp(shift,-.025,.018);
+    lit-=crossEdge*excess;
+    lit=cleanSurface(c,a,b,d,e,lit,(1.-keep)*(strength==0.?1.:saturate(strength*1.6)));
+    // Сглаживание и отражённый свет применяются после основной маски.
+    // Восстанавливаем исходный цвет на штрихах, включая полупрозрачный край.
+    if(strength==0.) {
+        float3 mean=.25*(a+b+d+e);
+        float2 axes=abs(float2(luma(a-b),luma(d-e)));
+        float disorder=smoothstep(.012,.07,min(axes.x,axes.y));
+        float soft=disorder*(1.-smoothstep(.085,.23,contrast));
+        // Отдельная полоса для пятен крупнее одного пикселя.
+        float3 stain=c-midColor;
+        float flat=1.-smoothstep(.035,.105,length(stain));
+        float uniformity=1.-smoothstep(.045,.14,contrast);
+        float dxNoise=abs(luma(a+b)-2.*l);
+        float dyNoise=abs(luma(d+e)-2.*l);
+        float isolated=min(dxNoise,dyNoise)/(.003+max(dxNoise,dyNoise));
+        float3 change=lit-c-lerp(.10,.54,isolated)*flat*uniformity*stain;
+        float3 filtered=c+change*(1.-.42*disorder)+clamp(mean-c,-.042,.042)*(.32*soft);
+        return saturate(lerp(filtered+(coverage-c)*(1.-disorder),c,keep));
+    }
+    return saturate(lit+(coverage-c));
 }
 #endif
 )RSE"
-

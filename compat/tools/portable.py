@@ -13,13 +13,14 @@ from tempfile import NamedTemporaryFile
 from urllib.parse import unquote
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from compat.tools.ironwail import payload as ironwail_payload
 from compat.tools.strings_pri import compile_strings
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / "build"
 RUNTIME = "1.8.260921001"
 SDL = "3.4.12"
-OUTPUT = ROOT / "output" / "windows" / "RSE-1.0.4-win-x64.zip"
+OUTPUT = ROOT / "output" / "windows" / "RSE-1.0.5-win-x64.zip"
 MODULES = ("d3d8.dll", "d3drm.dll", "rse7.dll", "rsegl.dll", "rseStudio.dll", "rseStudioClassic.dll", "ddraw.dll")
 RESOURCES = (
     "Dashboard.xaml",
@@ -96,6 +97,10 @@ def package(destination: Path) -> None:
                 source = "quake3/scripts" if name.endswith(".shader") else "launcher"
                 add("resources/" + name, (ROOT / "compat" / source / name).read_bytes())
             add("resources/RSE.pri", compile_strings())
+            add("modules/x64/rseDepth64.dll", (BUILD / "x64/rseDepth64.dll").read_bytes())
+            add("modules/x86/rseDepth32.dll", (BUILD / "compat/rseDepth32.dll").read_bytes())
+            for name, file in ironwail_payload().items():
+                add("modules/ports/quake/" + name, file.read_bytes())
             for name in MODULES:
                 add("modules/x86/" + name, (BUILD / "compat" / name).read_bytes())
             add("SDL3.dll", (sdl / "lib/x64/SDL3.dll").read_bytes())

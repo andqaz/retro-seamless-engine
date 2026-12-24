@@ -56,10 +56,11 @@ float4 finishFX : register(c2);
 float4 amount : register(c1);
 )";
         code+=kernel;
-        code+="float4 main(float2 uv:TEXCOORD0):COLOR0 {return enhance(uv,scale.xy,amount.xyz,float3(amount.w,scale.zw),finishFX);}";
+        code+=depthLightingEnabled()?"float4 main(float2 uv:TEXCOORD0):COLOR0 {return depthLighting(uv);}":"float4 main(float2 uv:TEXCOORD0):COLOR0 {return enhance(uv,scale.xy,amount.xyz,float3(amount.w,scale.zw),finishFX);}";
         Ref<ID3DBlob> bytecode,errors;
+        // Старый полный проход на ps_3_0 при O3 превышает лимит временных регистров.
         auto hr=D3DCompile(code.data(),code.size(),nullptr,nullptr,nullptr,"main","ps_3_0",
-                            D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&bytecode,&errors);
+                            depthLightingEnabled()?D3DCOMPILE_OPTIMIZATION_LEVEL3:D3DCOMPILE_OPTIMIZATION_LEVEL1,0,&bytecode,&errors);
         if(FAILED(hr)) {
 #ifdef RSE_SHADER_DIAGNOSTICS
             if(errors)std::fputs(static_cast<const char*>(errors->GetBufferPointer()),stderr);
@@ -74,6 +75,10 @@ float4 amount : register(c1);
         float x=float(width)-.5f,y=float(height)-.5f;
         Vertex quad[]={{-.5f,-.5f,0,1,0,0},{x,-.5f,0,1,1,0},{-.5f,y,0,1,0,1},{x,y,0,1,1,1}};
         float params[]={1.f/width,1.f/height,profile.light,profile.split?1.f:0.f,profile.detail,profile.color,profile.edges,profile.recovery,profile.surface,profile.glow,profile.atmosphere,profile.geometry,0,pyramid?lod:0,depthEnabled?1.f:0.f,0};
+        // Диагностический режим включается только для специального запуска теста.
+        static const bool probe=GetEnvironmentVariableA("RSE_DEPTH_VIEW",nullptr,0)>0;
+        if(probe && depthLightingEnabled() && GetFileAttributesW(L"rse-depth.request")!=INVALID_FILE_ATTRIBUTES)
+            params[15]=1.f;
         D3DVIEWPORT9 viewport{0,0,width,height,0,1};
         for(auto key:{D3DRS_ZENABLE,D3DRS_ALPHATESTENABLE,D3DRS_ALPHABLENDENABLE,D3DRS_STENCILENABLE,
                       D3DRS_SCISSORTESTENABLE,D3DRS_FOGENABLE,D3DRS_SRGBWRITEENABLE,D3DRS_CLIPPLANEENABLE})

@@ -5,11 +5,13 @@
 #pragma once
 namespace capture8 {
 /// Сохраняет RGB кадра в верхнем порядке строк. Ошибка диагностики не прерывает игру.
-static void frame(IDirect3DDevice8 *d) {
+static bool requested() {
     static unsigned ordinal{};
     static const bool enabled = GetEnvironmentVariableA("RSE_CAPTURE", nullptr, 0) != 0;
-    if (!enabled) return;
-    if (++ordinal!=480 && (ordinal%12 || !DeleteFileW(L"rse-snap.request"))) return;
+    return enabled && (++ordinal==480 || (ordinal%12==0 && DeleteFileW(L"rse-snap.request")));
+}
+/// Записывает только выбранный этап диагностики.
+static void frame(IDirect3DDevice8 *d,const char* path) {
     IDirect3DSurface8 *src{}, *image{};
     D3DSURFACE_DESC desc{};
     D3DLOCKED_RECT data{};
@@ -33,7 +35,7 @@ static void frame(IDirect3DDevice8 *d) {
         header.bfOffBits=sizeof(header)+sizeof(info);
         header.bfSize=header.bfOffBits+info.biSizeImage;
         FILE *file{};
-        if (!fopen_s(&file,"rse-frame.bmp","wb")) {
+        if (!fopen_s(&file,path,"wb")) {
             if (!fwrite(&header,sizeof(header),1,file) || !fwrite(&info,sizeof(info),1,file)) hr=E_FAIL;
             for (UINT y=0;y<desc.Height && SUCCEEDED(hr);++y)
                 if (!fwrite(static_cast<BYTE *>(data.pBits)+y*data.Pitch,desc.Width*4,1,file)) hr=E_FAIL;

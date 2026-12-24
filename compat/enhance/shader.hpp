@@ -16,6 +16,9 @@ float luma(vec3 v) { return dot(v,vec3(0.299,0.587,0.114)); }
 #include "material_response.inc"
 #include "texture_cleanup.inc"
 #include "geometry.inc"
+#include "finish_light.inc"
+#include "opposed_light.inc"
+#include "depth_lighting.inc"
 #include "environment.inc"
 R"RSE(
 #ifdef RSE_LIGHT_MAP
@@ -35,6 +38,7 @@ R"RSE(
 #include "neural_resolve.inc"
 #include "surface_resolve.inc"
 #include "low_light.inc"
+#include "clean_surface.inc"
 #include "generative_frame.inc"
 R"RSE(
 vec4 enhance(vec2 uv,vec2 stepUV,vec3 strength,vec3 extra,vec4 finishFX) {
@@ -51,7 +55,14 @@ vec4 enhance(vec2 uv,vec2 stepUV,vec3 strength,vec3 extra,vec4 finishFX) {
     float mask=1.0-smoothstep(0.12,0.5,contrast);
     float fine=abs(luma(detail));
     float grain=smoothstep(0.012,0.068,fine);
-    float gain=strength.x*mask*(0.88-0.68*grain);
+    // При отключённых резкости, восстановлении и рельефе оставляем свет и сглаживание.
+#ifdef RSE_DEPTH9
+    // Предел инструкций ps_3_0. Для D3D9 очистку выполняет внешний проход D3D11.
+    const bool cleanLight=false;
+#else
+    bool cleanLight=strength.x==0. && extra.x==0. && finishFX.x==0. && extra.y>0.;
+#endif
+    float gain=strength.x*mask*(0.72-0.62*grain);
     vec3 rgb=clamp(c+detail*gain,lo,hi);
     float dx=abs(luma(a-b)), dy=abs(luma(d-e));
     float diagonal=min(dx,dy)/(max(dx,dy)+0.001);
@@ -97,6 +108,15 @@ vec4 enhance(vec2 uv,vec2 stepUV,vec3 strength,vec3 extra,vec4 finishFX) {
         float middle=max(min(value-low,high-value),max(max(mid.x,mid.y),max(mid.z,mid.w)));
         float spread=high-low;
         keep=max(keep,(1.0-smoothstep(0.02,0.18,middle/(spread+0.0001)))*smoothstep(0.060,0.110,spread));
+#ifdef RSE_CAPTURE
+        // Защищаем сглаженные буквы и соседние пиксели до смешивания света.
+        // На мелкой пёстрой фактуре оставляем очистку, но снижаем локальный свет.
+        if(cleanLight) {
+            float brightInk=smoothstep(.48,.76,high)*smoothstep(.11,.27,spread);
+            keep=max(keep,max(brightInk,smoothstep(.24,.42,spread)));
+            if(keep>=.999)return src;
+        }
+#endif
         // На плоской заливке дальняя выборка может попасть в соседний глиф.
         // Не переносим на неё освещение и цвет из-за края силуэта.
 #ifdef RSE_RECONSTRUCTION
@@ -107,7 +127,7 @@ vec4 enhance(vec2 uv,vec2 stepUV,vec3 strength,vec3 extra,vec4 finishFX) {
 #endif
         if(finishFX.z>0.0) flatGuard=smoothstep(0.0,0.35,finishFX.z)*(1.0-smoothstep(0.0,0.022,spread));
 #ifdef RSE_CAPTURE
-        [branch] if(options.z>0 && (extra.x>0 || finishFX.x>0)) {
+        [branch] if(options.z>0 && (extra.x>0 || finishFX.x>0 || cleanLight)) {
             return float4(renderGenerated(uv,c,a,b,d,e,lo,hi,crossY,cornerY,.25*(ul+ur+dl+dr),keep),src.a);
         }
 #endif
@@ -120,7 +140,7 @@ vec4 enhance(vec2 uv,vec2 stepUV,vec3 strength,vec3 extra,vec4 finishFX) {
         float residual=recoverDetail(features,slopes);
 #endif
 #ifdef RSE_RECONSTRUCTION
-        if(reconstruction>0 && finishFX.w>0.0)
+        if(!cleanLight && reconstruction>0 && finishFX.w>0.0)
             rgb+=0.57*finishFX.w*contourDelta(c,ul,ur,dl,dr,crossY,cornerY);
 #endif
         float recovery=clamp(residual,-0.045,0.045);
@@ -174,7 +194,7 @@ vec4 enhance(vec2 uv,vec2 stepUV,vec3 strength,vec3 extra,vec4 finishFX) {
         float baseY=mix(nearY,level,0.40);
         if(reconstruction>0) {
             vec4 ring=vec4(luma(p1),luma(p2),luma(q1),luma(q2));
-            rgb+=formDetail(level,baseY,ring,grain)*structure*(0.46*finishFX.w+0.54*extra.x);
+            if(!cleanLight)rgb+=formDetail(level,baseY,ring,grain)*structure*(0.46*finishFX.w+0.54*extra.x);
         }
 #endif
         if(finishFX.z>0.0) {
@@ -278,7 +298,7 @@ vec4 enhance(vec2 uv,vec2 stepUV,vec3 strength,vec3 extra,vec4 finishFX) {
         float blend=smoothstep(.018,.11,contrast)*min(1.0,finishFX.w+strength.z);
         // Сохраняем освещение поверхности, заменяем только вклад резкости.
         vec3 ownLight=localLight(c,c,extra.y);
-        rgb=mix(rgb,ownLight,.82*cut)+blend*.24*(boundary.rgb-boundary.a*c);
+        rgb=mix(rgb,ownLight,.34*cut)+blend*.24*(boundary.rgb-boundary.a*c);
         keep*=1.0-cut;
     }
 #endif
@@ -292,7 +312,12 @@ vec4 enhance(vec2 uv,vec2 stepUV,vec3 strength,vec3 extra,vec4 finishFX) {
     if(haveDepth==0)
 #endif
         keep=max(keep,flatGuard);
-    if(finishFX.w>0.0) rgb=geometryEnhance(uv,x,y,c,rgb,detail,dx,dy,finishFX.w,incident);
+    bool applyGeometry=!cleanLight;
+#ifdef RSE_DEPTH
+    // При нулевой резкости сохраняем тени из Z-буфера.
+    applyGeometry=applyGeometry || haveDepth!=0;
+#endif
+    if(applyGeometry && finishFX.w>0.0) rgb=geometryEnhance(uv,x,y,c,rgb,detail,dx,dy,finishFX.w,incident);
 #ifdef RSE_RECONSTRUCTION
 #ifdef RSE_CAPTURE
     // Ограничиваем повторное осветление ярких материалов, сохраняя цвет
@@ -325,6 +350,15 @@ vec4 enhance(vec2 uv,vec2 stepUV,vec3 strength,vec3 extra,vec4 finishFX) {
         float tone=luma(delta);
         rgb=c+clamp(tone*.19,-.018,.018)+clamp(delta-tone,-.022,.022);
     }
+#endif
+#ifdef RSE_CAPTURE
+    if(options.w>0. && options.z>0.)
+        rgb+=screenBounce(irradianceMap.SampleLevel(diffuseSampler,uv,0),c,contrast,extra.y);
+#endif
+#ifndef RSE_DEPTH9
+    // Одиночный штрих на однородном фоне не образует шумовую фактуру.
+    float variation=smoothstep(.003,.028,dx+dy);
+    rgb=cleanSurface(c,a,b,d,e,rgb,variation*(cleanLight?1.:0.)+variation*min(1.,strength.x*3.+extra.x+finishFX.x*3.));
 #endif
     return vec4(clamp(mix(rgb,c,keep),0.0,1.0),src.a);
 }

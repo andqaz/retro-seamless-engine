@@ -141,10 +141,34 @@ void GameLibrary::endSession() {
     sessionMode.clear();
 }
 
+bool GameLibrary::forceClose(DWORD confirmed){
+    if(!confirmed || gamePid()!=confirmed || WaitForSingleObject(process,0)!=WAIT_TIMEOUT)return false;
+    HANDLE target=OpenProcess(PROCESS_TERMINATE,FALSE,confirmed);
+    if(!target)return false;
+    const bool stopped=WaitForSingleObject(process,0)==WAIT_TIMEOUT && TerminateProcess(target,1);
+    CloseHandle(target);
+    return stopped;
+}
+
+bool GameLibrary::requestClose(){
+    if(!process || WaitForSingleObject(process,0)!=WAIT_TIMEOUT)return false;
+    struct Target {DWORD pid; HWND window; } target{GetProcessId(process),nullptr};
+    EnumWindows([](HWND w,LPARAM data)->BOOL{
+        auto& t=*reinterpret_cast<Target*>(data);
+        DWORD pid{};
+        GetWindowThreadProcessId(w,&pid);
+        if(pid!=t.pid || !IsWindowVisible(w) || GetWindow(w,GW_OWNER))return TRUE;
+        t.window=w;
+        return FALSE;
+    },reinterpret_cast<LPARAM>(&target));
+    if(!target.window || WaitForSingleObject(process,0)!=WAIT_TIMEOUT)return false;
+    return PostMessageW(target.window,WM_CLOSE,0,0)!=FALSE;
+}
+
 bool GameLibrary::running() {
     if(active<0)return false;
     const auto& game=games.at(active);
-    const bool canTransfer=game.steamId || game.id==L"emperor" || game.id==L"dune";
+    const bool canTransfer=game.steamId || game.gogId==1441704824u || game.id==L"emperor" || game.id==L"dune";
     if(process && WaitForSingleObject(process,0)==WAIT_TIMEOUT) {
         if(canTransfer)findGameWindow();
         return true;

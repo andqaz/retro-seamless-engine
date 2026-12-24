@@ -17,6 +17,7 @@ struct FrameOptions {
     int surface{},glow{},atmosphere{},geometry{};
     bool borderless{};
     int reconstruction{};
+    bool lumen2{};
 };
 /// Сеанс захвата только активного окна заданного процесса.
 class WindowEnhancer {

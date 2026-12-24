@@ -82,7 +82,17 @@
                 <Button.Flyout>
                     <Flyout>
                         <StackPanel Spacing="12" Width="320">
-                            <TextBlock Text="Installed on Steam" Style="{StaticResource SubtitleTextBlockStyle}"/>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <RadioButton x:Name="SteamSource" Content="Steam" GroupName="Store" IsChecked="True"/>
+                                <RadioButton x:Name="GogSource" Content="GOG" Grid.Column="1" GroupName="Store"/>
+                            </Grid>
+                            <Button x:Name="GogFile" Visibility="Collapsed" HorizontalAlignment="Stretch">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <FontIcon Glyph="&#xE8E5;" FontSize="16"/>
+                                    <TextBlock Text="goggame-*.info …"/>
+                                </StackPanel>
+                            </Button>
                             <ComboBox x:Name="SteamList" HorizontalAlignment="Stretch" AutomationProperties.Name="Installed games" PlaceholderText="Choose a game"/>
                             <TextBlock x:Name="SteamInfo" Style="{StaticResource Detail}"/>
                             <Button x:Name="AddSteam" Content="Add to library" Style="{StaticResource AccentButtonStyle}"/>
@@ -139,10 +149,10 @@
                 <StackPanel x:Name="EmptyLibrary" Visibility="Collapsed" Spacing="12" HorizontalAlignment="Center" MaxWidth="480" Margin="0,64,0,0">
                     <Image x:Name="WelcomeIcon" Width="88" Height="88"/>
                     <TextBlock Text="Add your first game" Style="{StaticResource TitleTextBlockStyle}" TextAlignment="Center" TextWrapping="Wrap"/>
-                    <TextBlock Text="RSE comes without games. Choose a game you own on this PC or select an installed title from your Steam library." TextAlignment="Center" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <TextBlock Text="RSE comes without games. Choose a local game or import an installed game from Steam or GOG." TextAlignment="Center" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8" Margin="0,8,0,0">
                         <Button x:Name="WelcomeAdd" Content="Add game" Style="{StaticResource AccentButtonStyle}"/>
-                        <Button x:Name="WelcomeSteam" Content="Steam library"/>
+                        <Button x:Name="WelcomeSteam" Content="Steam / GOG"/>
                     </StackPanel>
                 </StackPanel>
                 <StackPanel x:Name="Profile" Spacing="10" Visibility="Collapsed">
@@ -167,9 +177,10 @@
                         </StackPanel>
                         <StackPanel x:Name="Actions" Grid.Column="1" Grid.Row="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button x:Name="Play" Style="{StaticResource AccentButtonStyle}" MinWidth="128" Height="38">
+                                <Button x:Name="Play" Background="Transparent" MinWidth="128" Height="38">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Path Width="13" Height="14" Stretch="Fill" VerticalAlignment="Center" Fill="{Binding Foreground, ElementName=Play}" Data="M1,1 Q1,0 2,0.5 L13,6.5 Q14,7 13,7.5 L2,13.5 Q1,14 1,13 Z"/>
+                                        <Path x:Name="PlayIcon" Width="13" Height="14" Stretch="Fill" VerticalAlignment="Center" StrokeThickness="1.35" Stroke="{Binding Foreground, ElementName=Play}" Data="M1,1 Q1,0 2,0.5 L13,6.5 Q14,7 13,7.5 L2,13.5 Q1,14 1,13 Z"/>
+                                        <FontIcon x:Name="StopIcon" Glyph="&#xE71A;" FontSize="14" Visibility="Collapsed"/>
                                         <TextBlock x:Name="PlayLabel" Text="Launch game"/>
                                     </StackPanel>
                                 </Button>
@@ -204,6 +215,9 @@
                                 <ComboBoxItem Content="High"/>
                                 <ComboBoxItem Content="Maximum"/>
                                 <ComboBoxItem Content="Custom"/>
+                                <ComboBoxItem Content="Textures only"/>
+                                <ComboBoxItem Content="Clean lighting"/>
+                                <ComboBoxItem Content="Clean max"/>
                             </ComboBox>
                         </StackPanel>
                     </Grid>
@@ -426,6 +440,8 @@
                             <ToggleSwitch x:Name="WindowFilter" Header="Window filter · Experimental" OnContent="Direct3D 11" OffContent="In-game"/>
                             <TextBlock x:Name="CaptureInfo" Style="{StaticResource Detail}" TextWrapping="Wrap" Text="Choose screen effects before launching. Prepared models use a separate setting. Use windowed or borderless SDR. Ctrl+F10 saves a comparison with effects on and Split comparison off."/>
 
+                            <ToggleSwitch x:Name="CleanTextures" Header="Reduce texture noise"/>
+                            <ToggleSwitch x:Name="TextureCNN" Header="RSE Surface CNN · 4×" />
                             <Button x:Name="GeometryPass" Content="Geometry Enhance" ToolTipService.ToolTip="Enable geometry at 85% using the window filter if needed"/>
                             <ComboBox x:Name="Reconstruction" Header="Frame reconstruction" HorizontalAlignment="Stretch" AutomationProperties.Name="Frame reconstruction">
                                 <ComboBoxItem Content="Classic"/>
@@ -715,6 +731,7 @@
                                 <Image x:Name="ArtHero" Grid.Column="1" Stretch="Uniform"/>
                             </Grid>
                             <Button x:Name="ArtApply" Visibility="Collapsed" Content="Save artwork to profile"/>
+                            <StackPanel x:Name="GogScreens" Spacing="8" Visibility="Collapsed"/>
                             <Button x:Name="ClearArtwork" Content="Reset artwork"/>
                             <StackPanel x:Name="CustomArtwork" Spacing="8">
                                 <TextBlock Text="PNG or JPEG · up to 12 MB each" Style="{StaticResource Detail}"/>

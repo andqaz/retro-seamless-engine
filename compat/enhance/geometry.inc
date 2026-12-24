@@ -34,8 +34,13 @@ vec2 reliefAxis(vec2 uv, vec2 dir,float centerZ) {
 // дальности не даёт близким силуэтам оставлять ореол на далёкой стене.
 float localBlocker(vec2 uv,vec2 offset,float z,float expected) {
     float sampleZ=texture2D(sceneDepth,uv+offset).r;
+#ifndef RSE_DEPTH9
+    // За краем экрана нет информации о препятствиях. Не растягиваем край буфера.
+    vec2 pos=uv+offset;
+    if(min(pos.x,pos.y)<=0. || max(pos.x,pos.y)>=1. || sampleZ<=0. || sampleZ>=1.)return 0.;
+#endif
     float gap=(z-sampleZ)/max(1.0-z,0.00012)+expected;
-    return smoothstep(0.012,0.095,gap)*(1.0-smoothstep(0.15,0.40,gap));
+    return smoothstep(0.012,0.095,gap)*(1.0-smoothstep(0.105,0.25,gap));
 }
 #endif
 )GEO"
@@ -58,6 +63,9 @@ vec3 geometryEnhance(vec2 uv,vec2 x,vec2 y,vec3 c,vec3 result,vec3 detail,float 
     float shape=clamp((bend-0.65*luma(detail))*0.38,-0.022,0.022);
 #ifdef RSE_DEPTH
     if(haveDepth!=0) {
+#ifdef RSE_LIGHT_MAP
+        if(amount.x==0. && amount.w==0. && finishing.x==0.){shape=0.;corner=0.;}
+#endif
         float z=texture2D(sceneDepth,uv).r;
         float valid=smoothstep(0.01,0.25,z)*(1.0-smoothstep(0.9998,1.0,z));
 #ifdef RSE_LIGHT_MAP

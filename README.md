@@ -1,12 +1,38 @@
 # Retro Seamless Engine
 
-**RSE 1.0.4 · Windows 11 x64 · Free for personal use**
+**RSE 1.0.5 · Windows 11 x64 · Free for personal use**
 
 [Interactive Half-Life comparison](https://andqaz.github.io/retro-seamless-engine/) · [Technical wiki](https://github.com/andqaz/retro-seamless-engine/wiki) · [License](LICENSE)
 
 Use a game you already own. RSE keeps a per-game profile for rendering, display modes, controls, camera and frame pacing. The WinUI 3 launcher selects a route based on the executable and the features the renderer exposes. A local EXE does not automatically gain every engine-specific feature.
 
-## New in 1.0.4 — RSE Lumen 2
+## Clear in RSE 1.0.5
+
+Clear is for scenes where sharpening makes a wall look gritty or adds a bright outline to a sleeve. It reduces texture noise while keeping the lighting and texture upscaling available for your game.
+
+Choose **Clean lighting** for a lighter touch. **Clean max** starts with Maximum, switches on noise reduction and sets detail, surface enhancement and recovery to zero. It also lowers the atmosphere setting from 80 to 48 when lighting is active. Use **Reduce texture noise** to tune a custom profile.
+
+### [Half-Life — watch the comparison on YouTube](https://youtu.be/1_gkBRdLdls)
+
+Compare the floor between the consoles, then the lettering and seams on the cabinets.
+
+| Original | RSE | RSE + Clear |
+| :---: | :---: | :---: |
+| [![Half-Life Original](docs/images/clear-hl-original.jpg)](docs/images/clear-hl-original.jpg) | [![Half-Life RSE](docs/images/clear-hl-rse.jpg)](docs/images/clear-hl-rse.jpg) | [![Half-Life RSE + Clear](docs/images/clear-hl-clear.jpg)](docs/images/clear-hl-clear.jpg) |
+
+### [Quake — watch the comparison on YouTube](https://youtu.be/iIUM33QAOp0)
+
+Look at the stone arch and the light on the walkway. Enhanced is the official re-release. Both RSE runs use classic Quake.
+
+| Original | Enhanced | RSE | RSE + Clear |
+| :---: | :---: | :---: | :---: |
+| [![Quake Original](docs/images/clear-quake-original.jpg)](docs/images/clear-quake-original.jpg) | [![Quake Enhanced](docs/images/clear-quake-enhanced.jpg)](docs/images/clear-quake-enhanced.jpg) | [![Quake RSE](docs/images/clear-quake-rse.jpg)](docs/images/clear-quake-rse.jpg) | [![Quake RSE + Clear](docs/images/clear-quake-clear.jpg)](docs/images/clear-quake-clear.jpg) |
+
+These are separate gameplay recordings. Camera positions differ slightly. The lighting was rendered in game. Texture processing depends on the renderer and is unavailable on some games. [Switch between full-size captures on the website](https://andqaz.github.io/retro-seamless-engine/#clear).
+
+Classic Quake can use the bundled RSE build of [Ironwail](https://github.com/andrei-drexler/ironwail). It uses your installed game data. Its license and corresponding source are in `modules/ports/quake/`. The Enhanced footage shows the official release on its own.
+
+## RSE Lumen 2 in Half-Life
 
 Look at the floor beside the desk and the walls near the monitors. Lumen 2 estimates the color and reach of each light, then carries some of that color into shadow via nearby surfaces.
 
@@ -35,9 +61,9 @@ Look at the guard’s uniform, the scientist’s cheek, then the shadows below t
 
 ## Download for Windows 11 x64
 
-[Installer](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.4/RSE-1.0.4-Setup-x64.exe) · [Portable ZIP](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.4/RSE-1.0.4-win-x64.zip) · [SHA-256 checksums](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.4/SHA256SUMS.txt)
+[Installer](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.5/RSE-1.0.5-Setup-x64.exe) · [Portable ZIP](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.5/RSE-1.0.5-win-x64.zip) · [SHA-256 checksums](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.0.5/SHA256SUMS.txt)
 
-**Already using 1.0.0?** Install 1.0.4 once or extract the ZIP over your portable copy with RSE closed. Starting with 1.0.1, open **Settings → Updates** to check manually or turn off automatic updates. RSE checks GitHub at startup and every six hours, verifies the signed release manifest and installer, and installs the update on exit when no game is running. Portable copies stay portable.
+**Already using 1.0.0?** Install 1.0.5 once or extract the ZIP over your portable copy with RSE closed. Starting with 1.0.1, open **Settings → Updates** to check manually or turn off automatic updates. RSE checks GitHub at startup and every six hours, verifies the signed release manifest and installer, and installs the update on exit when no game is running. Portable copies stay portable.
 
 Both editions include the local Windows App Runtime, Visual C++ runtime and SDL3. The installer runs per user and preserves user-data on uninstall. For the portable edition, extract the entire folder before launch. The binaries are unsigned. Supply your own games, drivers and any game-specific prerequisites.
 

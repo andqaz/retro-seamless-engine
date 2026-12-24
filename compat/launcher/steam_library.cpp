@@ -151,11 +151,17 @@ std::wstring options(unsigned id,bool filter,int width,int height,int fps,bool s
     return result;
 }
 
+bool matchesInstallation(unsigned id,const fs::path& folder){
+    const auto apps=installed();
+    const auto normalized=folder.lexically_normal();
+    return std::any_of(apps.begin(),apps.end(),[&](const Entry& e){
+        return e.appId==id && !_wcsicmp(e.folder.c_str(),normalized.c_str());
+    });
+}
+
 void launch(unsigned id,const fs::path& folder,bool windowFilter,int width,int height,int fps,bool showcase,bool studio,bool effects,ScreenMode mode) {
-    auto apps=installed();
-    if(std::none_of(apps.begin(),apps.end(),[&](const Entry& e){
-        return e.appId==id && !_wcsicmp(e.folder.c_str(),folder.lexically_normal().c_str());
-    })) throw winrt::hresult_error(E_FAIL,L"Steam game unavailable. Use Rescan Steam to locate the current installation.");
+    if(!matchesInstallation(id,folder))
+        throw winrt::hresult_error(E_FAIL,L"Steam game unavailable. Use Rescan Steam to locate the current installation.");
     // В эксклюзивном режиме GoldSrc WGC возвращает чёрный буфер.
     // Параметры передаются только клиенту Steam без изменения конфигурационных файлов.
     auto argsForGame=options(id,windowFilter,width,height,fps,showcase,mode);

@@ -7,6 +7,10 @@
 #include "material_gl.hpp"
 #include "gl_surface.hpp"
 #include "material_network.hpp"
+#include "scale4_gl.hpp"
+#include "settings.hpp"
+#include "../frame_clock.hpp"
+#include "scale4_core.hpp"
 #include <algorithm>
 #ifdef RSE_ATLAS_RGB
 #include "atlas_rgb.hpp"
@@ -31,6 +35,9 @@ struct Cache {
     GLuint program{},fbo{},scratch{},predictions{};
     GLint predictOnly=-1;
     void (WINAPI *generate)(GLenum){};
+    GLuint superProgram{},scaleTable{};
+    GLint predict4=-1;
+    unsigned highPixels{},highCount{};
     unsigned cursor=1;
     unsigned dimensions[limit]{};
 #ifdef RSE_ATLAS_RGB
@@ -108,6 +115,71 @@ struct Cache {
         gl.attach(framebuffer,color,GL_TEXTURE_2D,predictions,0);
         return gl.status(framebuffer)==ready;
     }
+    void initScale4(){
+        const char* vertex="#version 130\nvoid main(){gl_Position=gl_Vertex;}";
+        const char* fragment=
+#include "scale4_gl.inc"
+        ;
+        const GLuint candidate=gl.program();
+        for(auto source:{vertex,fragment}){
+            auto shader=gl.create(source==vertex?0x8B31:0x8B30);
+            gl.source(shader,1,&source,nullptr);
+            gl.compile(shader);
+            gl.add(candidate,shader);
+            gl.erase(shader);
+        }
+        gl.link(candidate);
+        GLint linked{};
+        gl.query(candidate,0x8B82,&linked);
+        if(!linked){gl.discard(candidate);return;}
+        gl.use(candidate);
+        auto weights=scale4::coefficients();
+        static_assert(weights.size()==12*251*4);
+        gl.integer(gl.location(candidate,"scaleTable"),2);
+        glGenTextures(1,&scaleTable);
+        glBindTexture(GL_TEXTURE_2D,scaleTable);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+        glTexImage2D(GL_TEXTURE_2D,0,0x8814,12,251,0,GL_RGBA,GL_FLOAT,weights.data());
+        gl.integer(gl.location(candidate,"sourceMap"),0);
+        gl.integer(gl.location(candidate,"predictions"),1);
+        predict4=gl.location(candidate,"predict");
+        superProgram=candidate;
+    }
+    bool upscale4(int w,int h){
+        if(enhance::surfaceCNN() && scale4::enlargeBound()){
+            generate(GL_TEXTURE_2D);
+            return true;
+        }
+        gl.use(superProgram);
+        gl.integer(gl.location(superProgram,"cleanFabric"),enhance::texturesOnly);
+        gl.active(unit0+2);
+        glBindTexture(GL_TEXTURE_2D,scaleTable);
+        gl.active(unit0+1);
+        glBindTexture(GL_TEXTURE_2D,0);
+        gl.active(unit0);
+        gl.attach(framebuffer,color,GL_TEXTURE_2D,predictions,0);
+        gl.integer(predict4,1);
+        glViewport(0,0,2*w,2*h);
+        quad();
+        gl.attach(framebuffer,color,GL_TEXTURE_2D,scratch,0);
+        gl.active(unit0+1);
+        glBindTexture(GL_TEXTURE_2D,predictions);
+        gl.active(unit0);
+        gl.integer(predict4,0);
+        glViewport(0,0,4*w,4*h);
+        quad();
+        gl.active(unit0+2);
+        glBindTexture(GL_TEXTURE_2D,table);
+        gl.active(unit0);
+        gl.use(program);
+        glCopyTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,0,0,4*w,4*h,0);
+        GLint width{};
+        glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&width);
+        if(width!=4*w)return false;
+        generate(GL_TEXTURE_2D);
+        return true;
+    }
     bool init() {
         auto version=reinterpret_cast<const char*>(glGetString(GL_VERSION));
         if(!version || version[0]<'3' || !gl.load() || !resolve(generate,"glGenerateMipmap"))return false;
@@ -137,6 +209,10 @@ struct Cache {
             if(program)gl.discard(program);
             if(!compile(false))return false;
         }
+        // Явный выбор 2× оставляет старый путь для сравнения качества и памяти.
+        char factor[8]{};
+        bool onlyTwo=GetEnvironmentVariableA("RSE_UPSCALE",factor,sizeof(factor))==1 && factor[0]=='2';
+        if(neural && wide && !onlyTwo)initScale4();
         glGenTextures(1,&scratch);
         glBindTexture(GL_TEXTURE_2D,scratch);
         glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,extent,extent,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);
@@ -183,7 +259,7 @@ struct Cache {
     }
     // Пропускаем динамические карты света, интерфейс и ранее подготовленные размеры.
     unsigned update(GLuint id,bool requested=false) {
-        if(id==table || id==scratch || id==predictions || !glIsTexture(id))return 0;
+        if(id==scaleTable || id==table || id==scratch || id==predictions || !glIsTexture(id))return 0;
         glBindTexture(GL_TEXTURE_2D,id);
         auto size=[](int level,GLenum key){
             GLint v{};
@@ -218,6 +294,18 @@ struct Cache {
             glTexParameteri(GL_TEXTURE_2D,baseLevel,1);
         }
         unsigned cost=unsigned(w*h);
+        // До 128 МиБ дополнительных уровней, остальным остаётся прежний путь.
+        constexpr unsigned maxPixels=24u*1024*1024;
+        if(!character && superProgram && w<=extent/4 && h<=extent/4 &&
+           highPixels+16*cost<=maxPixels && upscale4(w,h)){
+            highPixels+=16*cost;
+            dimensions[id]=unsigned(4*w*2048+4*h);
+            restoredSkin[id]=false;
+            ++processed;
+            ++highCount;
+            if(!(highCount&(highCount-1)))rse::mode("Scale4GL",highCount,4*w,S_OK);
+            return cost*4;
+        }
         if(!upscale(w,h,character,late))return 0;
 #ifdef RSE_DETAIL_ATLAS
         // Вторая реконструкция только для компактных непрозрачных атласов.
@@ -280,6 +368,7 @@ void registerCharacter(unsigned id,unsigned w,unsigned h){
 unsigned networkSize(){return cache.neural?unsigned(cache.wide?network::wideWeights.size():network::weights.size()):0;}
 unsigned neuralCount(){return cache.neural?cache.processed:0;}
 void process(){
+    if(!enhance::upscaleEnabled())return;
     auto& c=cache;
     auto ctx=wglGetCurrentContext();
     if(!ctx)return;
@@ -299,6 +388,8 @@ void process(){
     gl.active(unit0);
     gl.use(c.program);
     gl.integer(gl.location(c.program,"sourceMap"),0);
+    gl.integer(gl.location(c.program,"cleanFabric"),enhance::texturesOnly);
+    gl.integer(gl.location(c.program,"texturesOnly"),enhance::texturesOnly);
     for(auto flag:{GL_BLEND,GL_DEPTH_TEST,GL_ALPHA_TEST,GL_STENCIL_TEST,GL_CULL_FACE,
                    GL_SCISSOR_TEST,GL_COLOR_LOGIC_OP,GL_POLYGON_STIPPLE,GL_FOG})glDisable(flag);
     glColorMask(1,1,1,1);
@@ -315,9 +406,11 @@ void process(){
 void release(){
     if(cache.owner && cache.owner==wglGetCurrentContext()) {
         if(cache.fbo)cache.gl.remove(1,&cache.fbo);
+        if(cache.scaleTable)glDeleteTextures(1,&cache.scaleTable);
         if(cache.table)glDeleteTextures(1,&cache.table);
         if(cache.scratch)glDeleteTextures(1,&cache.scratch);
         if(cache.predictions)glDeleteTextures(1,&cache.predictions);
+        if(cache.superProgram)cache.gl.discard(cache.superProgram);
         if(cache.program)cache.gl.discard(cache.program);
     }
     cache={};

@@ -65,4 +65,34 @@ inline Pixels expand(const Pixels& src,unsigned w,unsigned h){
     }
     return result;
 }
+
+/// Переносит согласованные границы из нейросетевого уровня на уменьшенную
+/// карту. Сохраняет авторскую альфу, плоские заливки и линейные градиенты.
+inline void resolveMip(Pixels& dst,const Pixels& fine,unsigned w,unsigned h){
+    if(w<8 || h<8 || fine.size()!=4ull*w*h || dst.size()!=w*h)return;
+    auto intensity=[](unsigned c){return float(77*((c>>16)&255)+150*((c>>8)&255)+29*(c&255))/256.f;};
+    for(unsigned j=1;j+1<h;++j)for(unsigned i=1;i+1<w;++i){
+        unsigned& color=dst[j*w+i];
+        if(color>>24!=255)continue;
+        unsigned idx=4*j*w+2*i;
+        float core=0,ring=0;
+        bool opaque=true;
+        for(unsigned v=0;v<2;++v)for(unsigned u=0;u<2;++u){
+            unsigned at=idx+2*w*v+u;
+            unsigned a=fine[at],b=fine[u?at+1:at-1],c=fine[v?at+2*w:at-2*w];
+            opaque&=((a&b&c)>>24)==255;
+            core+=intensity(a)*.25f;
+            ring+=(intensity(b)+intensity(c))*.125f;
+        }
+        float y=intensity(color);
+        if(!opaque || y<12 || std::abs(core-y)>12)continue;
+        float gain=std::clamp((core-ring)*.46f,-6.f,6.f)/y;
+        unsigned rgb=0xff000000u;
+        for(int shift:{0,8,16}){
+            int channel=int(std::round(float((color>>shift)&255)*(1.f+gain)));
+            rgb|=unsigned(std::clamp(channel,0,255))<<shift;
+        }
+        color=rgb;
+    }
+}
 }

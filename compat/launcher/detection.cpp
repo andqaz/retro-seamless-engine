@@ -75,10 +75,17 @@ Installation detectInstallation(const fs::path& exe) {
     if(!exe.is_absolute() || exe.root_name().wstring().size()!=2) return {};
     auto root=exe.parent_path();
     auto named=[&](const wchar_t* name){return !_wcsicmp(exe.filename().c_str(),name);};
+    const bool classicQuake=named(L"quake.exe") || named(L"glquake.exe") ||
+        named(L"winquake.exe") || named(L"vquake.exe") || named(L"qlaunch.exe");
     for(const auto& rule:rules) {
         const std::wstring id=rule.id;
+        if(id==L"quake" && classicQuake && present(root/L"id1/pak0.pak")) {
+            if(!present(root/L"ironwail.exe") || !present(root/L"ironwail.pak"))
+                return {L"",root,exe,L"Quake: Ironwail.exe + ironwail.pak + SDL2.dll"};
+        }
         const fs::path entry=rule.entry;
-        bool matches=named(entry.filename().c_str());
+        bool matches=named(entry.filename().c_str()) ||
+            (id==L"quake" && classicQuake && present(root/L"id1/pak0.pak"));
         if(named(L"generals.exe")) {
             const bool zero=present(root/L"INIZH.big");
             matches=id==(zero?L"zero":L"generals");
@@ -103,6 +110,8 @@ Installation detectInstallation(const fs::path& exe) {
         const auto arch=machine(root/entry);
         if(arch!=IMAGE_FILE_MACHINE_I386 && arch!=IMAGE_FILE_MACHINE_AMD64)
             result.issue=L"Unsupported executable format";
+        else if(id==L"quake" && machine(root/L"SDL2.dll")!=arch)
+            result.issue=L"Missing or incompatible SDL2.dll";
         else if(!gameModules(id).empty() && (arch!=IMAGE_FILE_MACHINE_I386 ||
                 (id==L"emperor" && machine(root/L"Game.exe")!=IMAGE_FILE_MACHINE_I386)))
             result.issue=L"This compatibility profile needs a 32-bit game";
@@ -152,6 +161,10 @@ bool sameInstallation(const fs::path& folder,const fs::path& exe) {
     std::ifstream stream(folder/L".rse-source",std::ios::binary);
     std::string path;
     if(!stream || std::getline(stream,path).fail() || path.size()>131072) return false;
-    return !_wcsicmp(winrt::to_hstring(path).c_str(),exe.c_str());
+    const fs::path saved(winrt::to_hstring(path).c_str());
+    if(!_wcsicmp(saved.c_str(),exe.c_str())) return true;
+    // Разные загрузчики одной установки используют общие архивы Quake.
+    return folder.filename()==L"quake" && fs::equivalent(saved.parent_path(),exe.parent_path(),ec)
+        && detectInstallation(exe).id==L"quake";
 }
 }

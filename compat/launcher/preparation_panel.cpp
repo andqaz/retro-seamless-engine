@@ -24,6 +24,13 @@ void Dashboard::inspectInstallation() {
     auto card=root.FindName(L"PreparationCard").as<Border>();
     card.Visibility(Visibility::Collapsed);
     if(!game.external() || game.steamId) return;
+    if(rse::classic::matches(game)){
+        card.Visibility(Visibility::Visible);
+        root.FindName(L"PreparationTitle").as<TextBlock>().Text(L"Quake · Ironwail");
+        root.FindName(L"PreparationInfo").as<TextBlock>().Text(rse::i18n::label(
+            L"Use Ironwail with RSE lighting and textures in a separate copy, or start the original game."));
+        return;
+    }
     auto label=root.FindName(L"PreparationTitle").as<TextBlock>();
     auto info=root.FindName(L"PreparationInfo").as<TextBlock>();
     try {
@@ -44,13 +51,15 @@ void Dashboard::inspectInstallation() {
             const auto& profile=library.games[i];
             if(profile.id!=installation.id) continue;
             auto folder=library.base/L"user-data/compat"/profile.id;
-            label.Text(profile.name+L" · Compatibility profile");
+            label.Text(installation.id==L"quake"?L"Quake · Ironwail":profile.name+L" · Compatibility profile");
             if(fs::exists(folder) && (!profile.available || !rse::sameInstallation(folder,game.executable))) {
                 info.Text(rse::i18n::label(L"Another copy already occupies this profile. The existing folder will be preserved."));
                 return;
             }
             preparedIndex=int(i);
-            if(profile.available) info.Text(rse::i18n::label(L"The prepared copy is ready. Your original files stay separate."));
+            if(installation.id==L"quake")
+                info.Text(rse::i18n::label(L"Use Ironwail with RSE lighting and textures in a separate copy, or start the original game."));
+            else if(profile.available) info.Text(rse::i18n::label(L"The prepared copy is ready. Your original files stay separate."));
             else info.Text(rse::i18n::label(L"Prepare & play copies game files to the RSE data folder and configures the engine. Saves in the copy can differ from the original."));
             return;
         }
@@ -113,8 +122,10 @@ void Dashboard::pollPreparation() {
             describeGraphics();
             if(cancelled)profileMessage(rse::i18n::label(L"Geometry ready. Launch cancelled."));
             else launch(geometryShowcase,true);
-        } catch(const hresult_error& e){profileMessage(rse::i18n::label(e.message().c_str()),true);}
-          catch(const std::exception&){profileMessage(rse::i18n::label(L"Cannot access the geometry copy."),true);}
+        } catch(const hresult_error& e){
+            if(!cancelled && library.games.at(selected).localModels())launch(geometryShowcase,true,true);
+            else profileMessage(rse::i18n::label(e.message().c_str()),true);
+        } catch(const std::exception&){profileMessage(rse::i18n::label(L"Cannot access the geometry copy."),true);}
         return;
     }
     if(progress->modelsOnly) {
