@@ -14,13 +14,14 @@
 #include <string_view>
 #include <stdexcept>
 #include "room_field.hpp"
+#include "brush_motion.hpp"
 
 #include "bsp_sources.hpp"
 namespace rse::studio {
 namespace bsp {
 using Footprints=std::array<std::vector<Point>,32>;
 /// Загружает только непрозрачные неподвижные кисти. Не включает потолки и объёмы уровня.
-inline std::vector<Point> load(const std::filesystem::path& path,RoomField& room,Footprints& extra){
+inline std::vector<Point> load(const std::filesystem::path& path,RoomField& room,Footprints& extra,std::vector<ArcPatch>& patches,MovingParts& parts){
     std::ifstream input(path,std::ios::binary|std::ios::ate);
     if(!input)return {};
     const auto length=input.tellg();
@@ -35,19 +36,23 @@ inline std::vector<Point> load(const std::filesystem::path& path,RoomField& room
     auto planes=section(data,1),tex=section(data,2),info=section(data,6);
     visibility(room,section(data,5),planes);
     std::vector<Point> polygon;
-    auto geometry=[&](size_t id)->std::vector<Point>{
+    auto geometry=[&](size_t id,bool moving=false)->std::vector<Point>{
         std::vector<Point> triangles;
+        BrushCurves curves;
         size_t first=read<unsigned>(models,id*64+56),count=read<unsigned>(models,id*64+60);
         if(first>faces.size()/20 || count>faces.size()/20-first)return {};
         for(size_t i=first;i<first+count;++i){
             size_t start=read<unsigned>(faces,i*20+4),n=read<unsigned short>(faces,i*20+8);
             if(n<3 || n>512 || start>indices.size()/4 || n>indices.size()/4-start)return {};
             polygon.clear();
+            std::array<unsigned short,512> vertexIds;
             Point root{},last{};
             for(size_t j=0;j<n;++j){
                 int edge=read<int>(indices,4*(start+j));
                 if(edge==INT_MIN || size_t(std::abs(edge))>=edges.size()/4)return {};
+
                 auto index=read<unsigned short>(edges,4*std::abs(edge)+(edge<0?2:0));
+                vertexIds[j]=index;
                 auto p=read<Point>(points,12*index);
                 if(!(std::abs(p.x)<65536 && std::abs(p.y)<65536 && std::abs(p.z)<65536))return {};
                 polygon.push_back(p);
@@ -55,9 +60,19 @@ inline std::vector<Point> load(const std::filesystem::path& path,RoomField& room
                 if(j>=2)triangles.insert(triangles.end(),{root,last,p});
                 last=p;
             }
-            emitter(room,tex,info,planes,faces,i*20,polygon);
+            if(n>=4 && !read<int>(info,40u*read<unsigned short>(faces,i*20+10)+36)){
+                auto normal=read<Point>(planes,20u*read<unsigned short>(faces,i*20));
+                if(read<unsigned short>(faces,i*20+2))normal=normal*(-1.f);
+                curves.addFace(polygon,vertexIds.data(),normal);
+            }
+            if(!moving)emitter(room,tex,info,planes,faces,i*20,polygon);
             if(triangles.size()>300000)return {};
         }
+        if(moving){
+            std::vector<ArcPatch> local;
+            curves.finish(local);
+            if(!local.empty())parts.emplace(unsigned(id),std::move(local));
+        }else curves.finish(patches);
         return triangles;
     };
     if(models.size()<64)return {};
@@ -77,6 +92,12 @@ inline std::vector<Point> load(const std::filesystem::path& path,RoomField& room
         auto begin=text.rfind('{',at),end=text.find('}',at);
         if(begin==text.npos || end==text.npos)continue;
         auto entity=text.substr(begin,end-begin);
+        if(entity.find("func_")!=entity.npos){
+            bool moving=false;
+            for(auto kind:{"func_rotating","func_door","func_train","func_tracktrain","func_plat","func_pendulum","func_pushable"})
+                if(entity.find(kind)!=entity.npos)moving=true;
+            if(moving){geometry(id,true);continue;}
+        }
         if(entity.find("\"func_wall\"")==text.npos ||
            entity.find("\"rendermode\"")!=text.npos || entity.find("\"targetname\"")!=text.npos)continue;
         auto low=read<Point>(models,id*64),high=read<Point>(models,id*64+12);
@@ -99,6 +120,8 @@ inline std::vector<Point> load(const std::filesystem::path& path,RoomField& room
 }
 /// Хранит один список GPU в активном WGL-контексте, без чтения диска на кадр.
 struct FloorShadows {
+    std::vector<bsp::ArcPatch> patches;
+    bsp::MovingParts parts;
     std::string level;
     HGLRC owner{};
     bsp::RoomField room;
@@ -123,7 +146,7 @@ struct FloorShadows {
         if(owner==wglGetCurrentContext())for(auto id:switched)if(id)glDeleteLists(id,1);
         switched={};volume=0;room={};
         list=0;
-        level.clear();
+        parts.clear();patches.clear();level.clear();
     }
     /// Переиспользует геометрию уровня. Возвращает 0 при отсутствии подходящих объектов.
     GLuint get(const char* name,const std::filesystem::path& mod) {
@@ -141,7 +164,8 @@ struct FloorShadows {
             std::error_code error;
             if(!std::filesystem::is_regular_file(file,error))file=mod.parent_path()/L"valve"/level;
             bsp::Footprints extra;
-            auto vertices=bsp::load(file,room,extra);
+            auto vertices=bsp::load(file,room,extra,patches,parts);
+            mode("BrushArcs",unsigned(patches.size()),unsigned(parts.size()),S_OK);
             list=compile(vertices);
             for(size_t i=0;i<switched.size();++i)switched[i]=compile(extra[i]);
             mode("FloorShadows",unsigned(vertices.size()/3),list?1:0,list?S_OK:S_FALSE);

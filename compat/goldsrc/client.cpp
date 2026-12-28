@@ -9,6 +9,8 @@
 #include "../enhance/material_gl.hpp"
 #include <string>
 #include "lighting.hpp"
+#include "brush_pass.hpp"
+#include "arc_cache.hpp"
 #ifdef RSE_FIXTURES
 #include "fixtures.hpp"
 #endif
@@ -66,6 +68,9 @@ void header(O model){
 #ifdef RSE_SHELL
     pendingFlex=model && studio.bones && !std::memcmp(static_cast<const unsigned char*>(model)+64,"RSEF",4);
 #endif
+    const auto& profile=rse::studio::profileSettings();
+    rse::arc::current=nullptr;
+    if(!profile.split && studio.bones)model=rse::arc::adapt(model,profile.geometry);
     actor.beginModel(static_cast<const unsigned char*>(model));
     originalHeader(model);
     rse::studio::registerMaterials(actor.header);
@@ -88,6 +93,9 @@ void setup(int body,O* group,O* part){
 #endif
     originalSetup(body,group,part);
     actor.part=part?*part:nullptr;
+    auto mesh=rse::arc::current;
+    if(mesh && mesh->bytes()==actor.header && studio.bones)
+        mesh->pose(actor.part,reinterpret_cast<const rse::arc::Matrix*>(studio.bones()));
 }
 HMODULE client() {
     static HMODULE instance=[]{
@@ -98,8 +106,7 @@ HMODULE client() {
         const auto n=GetModuleFileNameW(mod,name,MAX_PATH);
         if(!n || n>=MAX_PATH)return HMODULE{};
         std::wstring path(name);
-        path.resize(path.find_last_of(L'\\')+1);
-        return LoadLibraryExW((path+L"rsebase.dll").c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+        return LoadLibraryExW((std::filesystem::path(path).parent_path().parent_path().parent_path()/L"valve/cl_dlls/client.dll").c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
     }();
     return instance;
 }
@@ -137,7 +144,8 @@ void shadow() {
     // Общую маску начинаем только после полного непрозрачного прохода.
     // r_shadows включён ради сбора поз. В сравнении исходный кадр
     // соответствует r_shadows 0 даже при отсутствии опоры.
-    if(!profileSettings().split && (!rse::enhance::texturesOnly || profileSettings().light>0))originalShadow();
+    // При активной маске не смешиваем её с проекцией движка без проверки опоры.
+    if(!profileSettings().split && !rse::enhance::texturesOnly && profileSettings().light<=0)originalShadow();
 }
 }
 #define ENTRY extern "C" __declspec(dllexport)
@@ -176,6 +184,8 @@ DELEGATE(O,CreateInterface,(const char* a,int* b),(a,b))
 DELEGATE(void,HUD_Init,(),())
 /// Возобновляет проверку текстур после загрузки карты.
 ENTRY int HUD_VidInit() {
+    rse::arc::reset();
+    rse::studio::bsp::motion={};
 #ifdef RSE_DIGITS
     poseCache={};
 #endif
@@ -215,7 +225,13 @@ DELEGATE(void,CL_CameraOffset,(float* a),(a))
 DELEGATE(O,KB_Find,(const char* a),(a))
 DELEGATE(void,CAM_Think,(),())
 DELEGATE(void,V_CalcRefdef,(O a),(a))
-DELEGATE(int,HUD_AddEntity,(int a,O b,const char* c),(a,b,c))
+/// Сохраняет только позы сущностей, которые клиент разрешил рисовать.
+ENTRY int HUD_AddEntity(int a,O b,const char* c){
+    static auto next=callback<decltype(&HUD_AddEntity)>("HUD_AddEntity");
+    int accepted=next?next(a,b,c):0;
+    if(accepted && c && *c=='*')rse::studio::bsp::motion.record(b,c);
+    return accepted;
+}
 /// Обновляем группы перед расчётом поз, чтобы цвет и тень менялись в одном кадре.
 ENTRY void HUD_CreateEntities(){
     static auto next=callback<Draw>("HUD_CreateEntities");
@@ -237,6 +253,12 @@ ENTRY void HUD_DrawTransparentTriangles() {
 #ifdef RSE_FIXTURES
     if(world) rse::studio::drawFixtures(world->name);
 #endif
+    const auto& settings=rse::studio::profileSettings();
+    if(world && settings.geometry>0 && !settings.split){
+        rse::studio::casters.get(world->name,rse::studio::modPath());
+        rse::studio::bsp::motion.resolve(rse::studio::casters.parts);
+        rse::studio::brushPass.draw(rse::studio::casters.patches,std::min(1.f,settings.geometry*1.7f));
+    }else rse::studio::bsp::motion.clear();
     if(!rse::enhance::texturesOnly || rse::studio::profileSettings().light>0)rse::studio::floorShadows(world?world->name:nullptr);
     if(!silhouettes.empty()){
         bool submitted=rse::shadow::submit([](void*){
@@ -312,6 +334,7 @@ ENTRY void HUD_Shutdown() {
 #ifdef RSE_STUDENT_TRIAL
     releaseStudent();
 #endif
+    rse::studio::brushPass.release();
     rse::shadow::release();
     rse::material::release();
     silhouettes.clear();contacts.clear();

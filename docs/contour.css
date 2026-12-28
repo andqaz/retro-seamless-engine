@@ -1,0 +1,11 @@
+/* Премьера Contour в стиле лаборатории RSE. Карточки используют переключатель Clear. */
+#contour {margin:74px 0;scroll-margin-top:94px}
+.contour-feature {display:grid;grid-template-columns:1fr 1.1fr;gap:32px;align-items:center}
+.contour-feature h2 {margin:14px 0}
+.contour-feature h2 span {color:var(--amber)}
+.contour-feature p {line-height:1.6}
+.contour-film {display:block;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#161625}
+.contour-film img {width:100%;height:auto;display:block}
+.contour-film strong {display:block;padding:14px 18px;color:var(--amber);font:600 15px var(--mono)}
+.contour-film:is(:hover,:focus-visible) {border-color:var(--amber)}
+@media(max-width:850px){.contour-feature{grid-template-columns:1fr;gap:16px}}

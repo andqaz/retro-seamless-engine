@@ -60,11 +60,11 @@ inline void prepareStudio(const Job& job,const std::filesystem::path& modules,bo
         throw winrt::hresult_invalid_argument(L"Unexpected Studio link.");
     fs::create_directory(job.dest/L"cl_dlls");
     const auto dir=job.dest/L"cl_dlls";
-    const auto current=dir/L"client.dll",base=dir/L"rsebase.dll";
+    const auto current=dir/L"client.dll";
     const auto source=job.source/L"valve/cl_dlls/client.dll",adapter=modules/(lumen2?L"rseStudio.dll":L"rseStudioClassic.dll");
     if(fs::canonical(dir).parent_path()!=fs::canonical(job.dest) ||
        fs::canonical(job.dest).parent_path()!=fs::canonical(job.source) ||
-       fs::equivalent(dir,source.parent_path()) || fs::is_symlink(current) || fs::is_symlink(base) ||
+       fs::equivalent(dir,source.parent_path()) || fs::is_symlink(current) || fs::is_symlink(source) ||
        fs::is_symlink(dir/L"rse-installed.bin") || fs::canonical(job.dest).filename()!=job.dest.filename())
         throw winrt::hresult_invalid_argument(L"Studio requires a separate RSE mod.");
     const bool stock=!fs::exists(current) || sameBinary(current,source);
@@ -72,9 +72,9 @@ inline void prepareStudio(const Job& job,const std::filesystem::path& modules,bo
         throw winrt::hresult_invalid_argument(L"Unexpected client in the RSE mod. Files left unchanged.");
     if(stock && fs::exists(dir/L"rse-installed.bin") && !sameBinary(dir/L"rse-installed.bin",adapter))
         throw winrt::hresult_invalid_argument(L"Unexpected adapter backup in Studio folder.");
-    if(!fs::exists(base))fs::copy_file(source,base);
-    if(!sameBinary(source,base))
-        throw winrt::hresult_invalid_argument(L"Studio base client differs from this installation.");
+    // Клиент Studio подключает оригинальную библиотеку по полному пути.
+    if(!fs::is_regular_file(source))
+        throw winrt::hresult_invalid_argument(L"Missing Half-Life client.");
     if(sameBinary(current,adapter) && sameBinary(adapter,dir/L"rse-installed.bin"))return;
     auto pending=dir/(L"rse-pending-"+std::to_wstring(GetCurrentProcessId())+L".tmp");
     fs::copy_file(adapter,pending);

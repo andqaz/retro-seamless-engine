@@ -15,6 +15,7 @@
 <script defer src="viewer.js"></script>
 <script defer src="downloads.js"></script>
 <link rel="stylesheet" href="clear.css">
+<link rel="stylesheet" href="contour.css">
 <script defer src="clear.js"></script>
 </head>
 <body>
@@ -29,18 +30,18 @@
 <section class="hero">
 <canvas id="sunset" aria-hidden="true"></canvas>
 <div class="wrap">
-<small>WINDOWS 11 &nbsp; / &nbsp; x64 &nbsp; / &nbsp; <a id="release" href="https://github.com/andqaz/retro-seamless-engine/releases/latest">v1.1.0</a></small>
+<small>WINDOWS 11 &nbsp; / &nbsp; x64 &nbsp; / &nbsp; <a id="release" href="https://github.com/andqaz/retro-seamless-engine/releases/latest">v1.2.0</a></small>
 <h1>Retro Seamless<br><span>Engine</span></h1>
 <p>Rediscover the games you remember. Neural texture reconstruction, room-aware lighting and modern controls, tuned for each classic.</p>
 <div class="downloads" aria-label="Windows downloads" role="group">
-<a class="cta" id="installer" href="https://github.com/andqaz/retro-seamless-engine/releases/download/v1.1.0/RSE-1.1.0-Setup-x64.exe">
+<a class="cta" id="installer" href="https://github.com/andqaz/retro-seamless-engine/releases/download/v1.2.0/RSE-1.2.0-Setup-x64.exe">
 <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M8 1h4v7h4v2h-2v2h-2v2H8v-2H6v-2H4V8h4zM1 13h3v3h12v-3h3v6H1z"/></svg>
-<span>Download installer<small>EXE · v1.1.0 · 46.7 MB</small></span></a>
-<a class="cta" id="portable" href="https://github.com/andqaz/retro-seamless-engine/releases/download/v1.1.0/RSE-1.1.0-win-x64.zip">
+<span>Download installer<small>EXE · v1.2.0 · 46.8 MB</small></span></a>
+<a class="cta" id="portable" href="https://github.com/andqaz/retro-seamless-engine/releases/download/v1.2.0/RSE-1.2.0-win-x64.zip">
 <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M1 1h18v18H1zM3 3v14h14V3zM8 3h2v2H8zm2 2h2v2h-2zM8 7h2v2H8zm2 2h2v2h-2zM7 11h6v5H7zm2 2v1h2v-1z"/></svg>
-<span>Download portable<small>ZIP · v1.1.0 · 61.1 MB</small></span></a>
+<span>Download portable<small>ZIP · v1.2.0 · 61.2 MB</small></span></a>
 </div>
-<div class="hero-links"><a class="explore" href="#clear">Compare Clear ↓</a><a class="explore" href="https://github.com/andqaz/retro-seamless-engine#quick-start">Get started ↗</a><a class="explore" href="#neural">Run the model ↓</a><a class="explore" href="https://github.com/andqaz/retro-seamless-engine/releases/latest">Release notes ↗</a></div>
+<div class="hero-links"><a class="explore" href="#contour">See Contour ↓</a><a class="explore" href="https://github.com/andqaz/retro-seamless-engine#quick-start">Get started ↗</a><a class="explore" href="#neural">Run the model ↓</a><a class="explore" href="https://github.com/andqaz/retro-seamless-engine/releases/latest">Release notes ↗</a></div>
 </div></section>
 <div class="wrap">
 <section class="lab" id="comparison" aria-label="Gameplay comparison">
@@ -65,8 +66,39 @@
 <p id="method"></p>
 <a id="left" href="images/desk-before.png">Original PNG ↗</a> &nbsp; <a id="right" href="images/desk-hd.png">Enhanced PNG ↗</a></details>
 </section>
+<section id="contour" aria-labelledby="contour-title">
+<div class="contour-feature">
+<div><small>HALF-LIFE &nbsp; / &nbsp; RSE 1.2.0</small>
+<h2 id="contour-title">Round the brow.<br><span>Keep the frames.</span></h2>
+<p>RSE Contour learns which edges belong to a curve. Look at the scientist’s forehead, then follow the sharp corners of his glasses. The extra triangles move with the original skeleton.</p>
+<p>Half-Life renders these changes in memory. Your original models, textures and maps stay intact.</p>
+<a class="explore" href="https://github.com/andqaz/retro-seamless-engine/wiki/Materials-and-Geometry">How Contour works ↗</a></div>
+<a class="contour-film" href="https://youtu.be/E27AxPMgCiI"><img src="images/contour-video.jpg" alt="The scientist with the Contour wireframe over one side of his face" width="1920" height="1080" loading="lazy"><strong>▶ Watch on YouTube &nbsp; / &nbsp; 2:14</strong></a>
+</div>
+<div class="clear-shots">
+<article class="clear-shot" data-game="The scientist">
+<h3>The scientist</h3>
+<a href="images/contour-scientist-after.jpg"><img loading="lazy" src="images/contour-scientist-after.jpg" alt="The scientist — Contour"></a>
+<div class="clear-options"><a href="images/contour-scientist-before.jpg">Base mesh</a><a href="images/contour-scientist-after.jpg" aria-current="true">Contour</a></div>
+<p>Compare the forehead and the straight edges of the glasses. The green lines show the mesh for this demonstration.</p></article>
+<article class="clear-shot" data-game="The Houndeye">
+<h3>The Houndeye</h3>
+<a href="images/contour-houndeye-after.jpg"><img loading="lazy" src="images/contour-houndeye-after.jpg" alt="The Houndeye — Contour"></a>
+<div class="clear-options"><a href="images/contour-houndeye-before.jpg">Base mesh</a><a href="images/contour-houndeye-after.jpg" aria-current="true">Contour</a></div>
+<p>Follow the ridges along the creature’s back. The new triangles follow its shape as it moves.</p></article>
+<article class="clear-shot" data-game="The airlock piston">
+<h3>The airlock piston</h3>
+<a href="images/contour-piston-after.jpg"><img loading="lazy" src="images/contour-piston-after.jpg" alt="The airlock piston — Rounded BSP"></a>
+<div class="clear-options"><a href="images/contour-piston-before.jpg">Earlier RSE</a><a href="images/contour-piston-after.jpg" aria-current="true">Rounded BSP</a></div>
+<p>Look along the cylinder toward the hinge. A separate level geometry pass rounds connected facets and leaves the flat door alone.</p></article>
+<article class="clear-shot" data-game="The security desk">
+<h3>The security desk</h3>
+<a href="images/contour-desk-after.jpg"><img loading="lazy" src="images/contour-desk-after.jpg" alt="The security desk — Corrected lighting"></a>
+<div class="clear-options"><a href="images/contour-desk-before.jpg">Earlier RSE</a><a href="images/contour-desk-after.jpg" aria-current="true">Corrected lighting</a></div>
+<p>Look at the floor under the counter. The revised lighting reduces the dark patches that used to appear at shallow bends.</p></article>
+</div></section>
 <section aria-labelledby="release-title">
-<small>NEW IN 1.1.0 &nbsp; / &nbsp; WINDOWS</small>
+<small>ALSO IN RSE &nbsp; / &nbsp; WINDOWS</small>
 <h2 id="release-title">Your library.<br><span>Your settings.</span></h2>
 <div class="grid">
 <article><small>01 / LIBRARY</small><h3>Find a game faster</h3><p>Browse covers on Home. Combine local, Steam and GOG filters and keep your sort order between sessions.</p></article>

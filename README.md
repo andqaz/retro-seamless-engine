@@ -1,12 +1,33 @@
 # Retro Seamless Engine
 
-**RSE 1.1.0 · Windows 11 x64 · Free for personal use**
+**RSE 1.2.0 · Windows 11 x64 · Free for personal use**
 
 [Interactive Half-Life comparison](https://andqaz.github.io/retro-seamless-engine/) · [Technical wiki](https://github.com/andqaz/retro-seamless-engine/wiki) · [License](LICENSE)
 
 Use a game you already own. RSE keeps a per-game profile for rendering, display modes, controls, camera and frame pacing. The WinUI 3 launcher selects a route based on the executable and the features the renderer exposes. A local EXE does not automatically gain every engine-specific feature.
 
-## What's new in 1.1.0
+## What's new in 1.2.0
+
+[![Half-Life in real time with RSE Contour](docs/images/contour-video.jpg)](https://youtu.be/E27AxPMgCiI)
+
+[Watch the Half-Life walkthrough on YouTube](https://youtu.be/E27AxPMgCiI) · [Switch between captures](https://andqaz.github.io/retro-seamless-engine/#contour) · [Technical guide](docs/guide/Materials-and-Geometry.md)
+
+- **RSE Contour** uses a small neural network trained on regions of classic and Valve HD models to guide selective smoothing. The character keeps its original skeleton and animation.
+- **Curved level geometry** rounds eligible connected surfaces on pipes and moving mechanisms. Flat panels and hard corners have their own rejection checks.
+- **Studio lighting and Clear** reduce bright facets on faces, false dark patches along counters and grain on finely patterned surfaces. The video also shows Lumen 2, moving shadows and cached neural textures.
+
+These Half-Life improvements run in memory on the Studio OpenGL path. They leave the original map, model and texture files untouched. Valve HD is optional and must already be installed. Enable geometry and turn off split view to see mesh changes.
+
+The wireframes below are diagnostic views. The piston and desk compare two RSE builds. Separate game captures can differ slightly in pose.
+
+| Area | Before | After |
+|---|---|---|
+| The scientist | ![The scientist, Base mesh](docs/images/contour-scientist-before.jpg) Base mesh | ![The scientist, Contour](docs/images/contour-scientist-after.jpg) Contour |
+| The Houndeye | ![The Houndeye, Base mesh](docs/images/contour-houndeye-before.jpg) Base mesh | ![The Houndeye, Contour](docs/images/contour-houndeye-after.jpg) Contour |
+| The airlock piston | ![The airlock piston, Earlier RSE](docs/images/contour-piston-before.jpg) Earlier RSE | ![The airlock piston, Rounded BSP](docs/images/contour-piston-after.jpg) Rounded BSP |
+| The security desk | ![The security desk, Earlier RSE](docs/images/contour-desk-before.jpg) Earlier RSE | ![The security desk, Corrected lighting](docs/images/contour-desk-after.jpg) Corrected lighting |
+
+## Also introduced in 1.1.0
 
 - Browse your games by cover on Home. Combine local, Steam and GOG filters and keep your preferred sort order between launches.
 - Import games on a dedicated page. Pick the cover and banner independently from Steam, GOG, Wikipedia or local files.
@@ -69,9 +90,9 @@ Look at the guard’s uniform, the scientist’s cheek, then the shadows below t
 
 ## Download for Windows 11 x64
 
-[Installer](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.1.0/RSE-1.1.0-Setup-x64.exe) · [Portable ZIP](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.1.0/RSE-1.1.0-win-x64.zip) · [SHA-256 checksums](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.1.0/SHA256SUMS.txt)
+[Installer](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.2.0/RSE-1.2.0-Setup-x64.exe) · [Portable ZIP](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.2.0/RSE-1.2.0-win-x64.zip) · [SHA-256 checksums](https://github.com/andqaz/retro-seamless-engine/releases/download/v1.2.0/SHA256SUMS.txt)
 
-**Already using 1.0.0?** Install 1.1.0 once or extract the ZIP over your portable copy with RSE closed. Starting with 1.0.1, open **Settings → Updates** to check manually or turn off automatic updates. RSE checks GitHub at startup and every six hours, verifies the signed release manifest and installer, and installs the update on exit when no game is running. Portable copies stay portable.
+**Already using 1.0.0?** Install 1.2.0 once or extract the ZIP over your portable copy with RSE closed. Starting with 1.0.1, open **Settings → Updates** to check manually or turn off automatic updates. RSE checks GitHub at startup and every six hours, verifies the signed release manifest and installer, and installs the update on exit when no game is running. Portable copies stay portable.
 
 Both editions include the local Windows App Runtime, Visual C++ runtime and SDL3. The installer runs per user and preserves user-data on uninstall. For the portable edition, extract the entire folder before launch. The binaries are unsigned. Supply your own games, drivers and any game-specific prerequisites.
 
@@ -92,7 +113,7 @@ Both editions include the local Windows App Runtime, Visual C++ runtime and SDL3
 | Character shadows | Uses animated Studio poses and world-space light directions | [Actor projection](compat/goldsrc/actor_shadow.hpp) |
 | Surface reconstruction | Reuses eligible GPU textures and evaluates learned filters | [Material processing](compat/enhance/material_gl.cpp) |
 | Frame processing | Spatial detail, temporal history, exposure and contour controls | [D3D11 passes](compat/enhance/neural_pass.hpp) |
-| Geometry | Optional pre-launch mesh processing constrained by file format | [Tessellation](compat/launcher/model_tessellation.cpp) |
+| Geometry | Runtime Contour for Half-Life and separate pre-launch tools for supported formats | [Tessellation](compat/launcher/model_tessellation.cpp) |
 | Controls | Native bindings, focused RTS camera keys, SDL3 gamepads | [Controls](compat/launcher/controls.cpp) |
 | Frame pacing | QPC deadlines and frame-interval tracing | [Clock](compat/frame_clock.hpp) |
 | Widescreen | Game-specific camera overrides, separate from resolution | [SAGE](compat/launcher/sage_camera.hpp) |

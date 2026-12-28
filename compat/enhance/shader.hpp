@@ -24,6 +24,7 @@ R"RSE(
 #ifdef RSE_LIGHT_MAP
 )RSE"
 #include "directional_room.inc"
+#include "studio_finish.inc"
 #include "room_light.inc"
 #include "light_space.inc"
 #include "light_visibility.inc"
@@ -358,6 +359,11 @@ vec4 enhance(vec2 uv,vec2 stepUV,vec3 strength,vec3 extra,vec4 finishFX) {
 #ifndef RSE_DEPTH9
     // Одиночный штрих на однородном фоне не образует шумовую фактуру.
     float variation=smoothstep(.003,.028,dx+dy);
+#ifdef RSE_LIGHT_MAP
+    if(haveDepth!=0 && roomScale.w>0.0)
+        rgb=studioFinish(c,a,b,d,e,rgb,strength.z,contrast);
+    else
+#endif
     rgb=cleanSurface(c,a,b,d,e,rgb,variation*(cleanLight?1.:0.)+variation*min(1.,strength.x*3.+extra.x+finishFX.x*3.));
 #endif
     return vec4(clamp(mix(rgb,c,keep),0.0,1.0),src.a);

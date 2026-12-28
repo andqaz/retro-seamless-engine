@@ -1,5 +1,10 @@
 # Half-Life lab
 
+**RSE 1.2.0** · [Watch the full walkthrough](https://youtu.be/E27AxPMgCiI) · [Contour and lighting comparisons](https://andqaz.github.io/retro-seamless-engine/#contour)
+
+## Archived lighting comparisons
+
+
 [Move the divider on the live site](https://andqaz.github.io/retro-seamless-engine/). Select a scene and move the slider with the mouse, touch or arrow keys. Open the PNG links to examine the native pixels.
 
 These are archived gameplay captures from two separate GoldSrc runs at **1280 × 720**. Both use classic character models. The control uses Valve rendering with RSE disabled and `r_shadows 0`. The comparison uses RSE Studio OpenGL. These are test views, not a claim that every installation starts with the same settings. Animation and light state may differ slightly.

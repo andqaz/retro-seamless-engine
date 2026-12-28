@@ -133,8 +133,10 @@ void apply(const fs::path& root,bool enabled) {
     std::ofstream tag(cache/marker);
     tag.close();
     if(!tag)conflict(cache);
+    // Пакет уже установлен на этом томе. RSE только читает модели.
+    // При смене профиля перемещается лишь каталог ссылок адаптера.
     for(const auto& entry:models)
-        fs::copy_file(root/L"valve_hd/models"/entry.name,cache/entry.name);
+        fs::create_hard_link(root/L"valve_hd/models"/entry.name,cache/entry.name);
     if(!complete(cache))conflict(cache);
     activate(cache,current);
 }

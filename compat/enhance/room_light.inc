@@ -33,6 +33,11 @@ vec3 groundContact(vec3 p,vec3 normal,out vec3 direct,float wallGain,float floor
             float radius=max(3.0,band.w);
             affinity=(1.0-smoothstep(.9,2.7,dot(offset,offset)/(radius*radius)))*smoothstep(1.0,6.0,h);
         }
+        // Верхнее сечение может быть уже плеч. Защищаем и выступающие части лица.
+        float upper=smoothstep(.68,.86,h/height);
+        vec4 crown=supports[11*i+10];
+        float head=upper*(1.-smoothstep(1.,1.45,length(center-crown.xy)/max(6.,crown.w*1.3)));
+        affinity=max(affinity,head);
         vec3 modelLight=vec3(0);
         // В ортографической проекции нормаль может быть недоступна.
         float ground=dot(normal,normal)<.5?1.:smoothstep(.38,.86,abs(normal.z));
@@ -47,7 +52,7 @@ vec3 groundContact(vec3 p,vec3 normal,out vec3 direct,float wallGain,float floor
             if(affinity>best){
                 vec3 toLamp=normalize(vec3(-ray.yz,1.0));
                 float incident=dot(normal,toLamp);
-                modelLight+=color*ray.w*(.52*incident+.12);
+                modelLight+=color*ray.w*(.52*mix(incident,max(-.24,incident),head)+.12);
             }
             // Проецируем сечения позы на высоту текущей точки стены.
             // На полу уже присутствует маска силуэта, второй след не нужен.
@@ -99,13 +104,13 @@ vec3 groundContact(vec3 p,vec3 normal,out vec3 direct,float wallGain,float floor
         }
         occlusion=max(occlusion,min(shade,vec3(.62))*mix(wallGain,floorGain,floorWeight));
     }
-    return occlusion;
+    // Соседний персонаж тоже может спроецировать стеновую тень на лицо.
+    return occlusion*(1.-smoothstep(.35,.95,best));
 }
 uniform vec4 roomOrigin,roomScale;
 // Оцениваем доступность рассеянного света по объёму BSP.
-// На плоской поверхности свободна одна полусфера, у стыка двух
-// поверхностей перекрыты сразу два направления. Положение камеры
-// и содержимое соседних пикселей не участвуют в расчёте.
+// На стыке пола с выпуклой стеной две оси могут указывать внутрь
+// одной кисти. Проверяем, продолжается ли препятствие по диагонали.
 float roomContact(vec3 coord,float freeSpace,vec3 energy,out mat3 gradients){
     vec3 r=roomScale.xyz*27.0;
     vec3 x=vec3(r.x,0,0),y=vec3(0,r.y,0),z=vec3(0,0,r.z);
@@ -115,14 +120,21 @@ float roomContact(vec3 coord,float freeSpace,vec3 energy,out mat3 gradients){
     gradients=mat3(roomGradient(xp,xm,energy),roomGradient(yp,ym,energy),roomGradient(zp,zm,energy));
     vec3 a=vec3(xp.a,yp.a,zp.a),b=vec3(xm.a,ym.a,zm.a);
     vec3 closure=clamp((freeSpace-min(a,b))/max(freeSpace,.18),0.0,1.0);
-    float strongest=max(closure.x,max(closure.y,closure.z));
-    float corner=closure.x+closure.y+closure.z-strongest;
-    vec3 openSide=max(a,b);
-    float cavity=1.0-max(openSide.x,max(openSide.y,openSide.z));
-    vec3 gap=1.0-openSide;
-    float partial=max(max(min(gap.x,gap.y),min(gap.y,gap.z)),min(gap.z,gap.x));
-    // На наклонной плоскости открытая сторона остаётся свободной.
-    return smoothstep(.12,1.1,corner+.36*cavity)*smoothstep(.02,.31,partial);
+    // Внешний угол оставляет открытым направление между двумя
+    // закрытыми осями при движении от поверхности в свободное пространство.
+    // Для дополнительного затенения нужна третья преграда или узкая щель.
+    float third=min(closure.x,min(closure.y,closure.z));
+    vec3 gap=1.0-max(a,b);
+    float slot=max(gap.x,max(gap.y,gap.z));
+    float confidence=smoothstep(.35,.80,freeSpace);
+    float enclosed=smoothstep(.58,.94,slot)*confidence;
+    float corner=0.;
+    if(third>.48){
+        vec3 opening=sign(a-b);
+        vec4 beyond=texture3D(roomLight,coord+r*opening);
+        corner=smoothstep(.48,.94,third)*(1.-smoothstep(.18,.78,beyond.a));
+    }
+    return max(.55*corner,.65*enclosed);
 }
 vec3 applyRoomLight(vec2 uv,float z,vec3 raw,vec3 rgb,float power){
     if(roomScale.w<=0.0 || z>=.99999 || z<.0001)return rgb;

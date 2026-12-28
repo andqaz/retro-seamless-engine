@@ -9,9 +9,23 @@ R"DIR(
 float roomSlope(vec2 uv,vec2 stepUV,float z,float radius){
     vec2 pair=vec2(texture2D(sceneDepth,uv-stepUV).r,texture2D(sceneDepth,uv+stepUV).r);
     vec2 slope=(pair-z)*vec2(-1,1)/radius;
-    float nearSlope=abs(slope.x)<abs(slope.y)?slope.x:slope.y;
+    // На гребне выпуклой формы наклоны противоположны. Жёсткий выбор
+    // меньшего модуля переворачивал нормаль между соседними пикселями.
+    // При скачке глубины оставляем только ближнюю к центру сторону.
+    vec2 magnitude=abs(slope);
+    float balance=(magnitude.x-magnitude.y)/(.65+magnitude.x+magnitude.y);
+    float nearSlope=mix(slope.x,slope.y,smoothstep(-.72,.72,balance));
     float jump=abs(slope.x-slope.y);
-    float stable=mix(dot(slope,vec2(.5)),nearSlope,smoothstep(.55,2.1,jump));
+    float stable=mix(dot(slope,vec2(.5)),nearSlope,smoothstep(.38,1.25,jump));
+    // Проверяем продолжение кривизны по обе стороны. Одиночный излом
+    // плоскостей и разрыв глубины не должны скруглять угол стола.
+    if(jump>.012 && jump<.85){
+        vec2 farZ=vec2(texture2D(sceneDepth,uv-2.*stepUV).r,texture2D(sceneDepth,uv+2.*stepUV).r);
+        vec2 outer=(farZ-pair)*vec2(-1,1)/radius;
+        vec2 bend=(outer-slope)*vec2(-1,1)*sign(slope.y-slope.x);
+        float arc=smoothstep(.005,.065,min(bend.x,bend.y))*(1.-smoothstep(.38,.82,max(bend.x,bend.y)));
+        stable=mix(stable,dot(outer+slope,vec2(.25)),arc*.75);
+    }
     return stable*(1.0-smoothstep(5.0,12.0,abs(nearSlope)));
 }
 // Для перспективы матрица переводит мировую длину в радиус на экране.
